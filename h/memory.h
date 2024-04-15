@@ -9,6 +9,8 @@ extern "C" {
 
 void initMemory();
 
+void *mem_alloc_(size_t size);
+
 void *mem_alloc(size_t size);
 
 int mem_free(void *);

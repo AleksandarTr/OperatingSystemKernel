@@ -9,18 +9,12 @@ void main() {
     *a = 5;
     int *b = (int*) mem_alloc(sizeof(int));
     *b = 2;
-    int *c = (int*) mem_alloc(10*sizeof(int));
+    int *c = (int*) mem_alloc_(3);
     c[3] = 5;
 
     mem_free(a);
     mem_free(c);
     mem_free(b);
-//    mem_free(b);
-//    mem_free(c);
-//    mem_free(d);
-//    mem_free(e);
-//    mem_free(f);
-//    mem_free(h);
 
     turnOff();
 }

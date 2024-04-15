@@ -4,24 +4,40 @@
 
 inline void handleSysCall() {
     const uint64 MEM_ALLOC = 1;
+    const uint64 MEM_FREE = 2;
     const uint64 PRIVILEGE_CHECK = 3;
+    const uint64 ALLOC_CHUNK = 4;
 
-    register uint64 syscall asm("a0");
+    register uint64 syscall asm ("a0");
+
+    asm("add sp, sp, -16\n"
+        "sd ra, 8(sp)");
 
     switch (syscall) {
         case MEM_ALLOC:
-            asm inline("call mem_alloc");
+            asm volatile("mv a0, a1\n"
+                         "call _mem_alloc");
+            break;
+        case MEM_FREE:
+            asm volatile("mv a0, a1\n"
+                         "call _mem_free");
             break;
         case PRIVILEGE_CHECK:
-            asm inline("csrr a0, sstatus\n"
+            asm volatile("csrr a0, sstatus\n"
                        "andi a0, a0, 0b100000000\n"
                        "srli a0, a0, 8");
             break;
+        case ALLOC_CHUNK:
+            asm volatile("mv a0, a1\n"
+                         "call allocateChunk");
+            break;
     }
 
-    asm inline("csrr t0, sepc\n"
+    asm volatile("csrr t0, sepc\n"
                "add t0, t0, 4\n"
                "csrw sepc, t0\n"
+               "ld ra, 8(sp)\n"
+               "add sp, sp, 16\n"
                "mv sp, s0\n"
                "ld s0, -8(sp)");
 }
@@ -57,7 +73,7 @@ void handleInterrupt() {
     
     if(cause >> 63) handleExternalInterrupt(cause);
     else handleInternalInterrupt(cause);
-    asm inline("sret");
+    asm volatile("sret");
 }
 
 void initInterrupts() {
@@ -65,5 +81,4 @@ void initInterrupts() {
     uint64 stvecVal = (uint64) &handleInterrupt;
     stvecVal &= ((uint32) -1 << modeBits);
     asm volatile("csrw stvec, %0" : : "r" (stvecVal));
-    stvecVal += 4;
 }
