@@ -1,0 +1,10 @@
+/build/
+/lib/
+/.gdbinit
+/.gdbinit.tmpl-riscv
+/kernel
+/kernel.asm
+/kernel.ld
+/LICENSE
+/Makefile
+/.idea/
