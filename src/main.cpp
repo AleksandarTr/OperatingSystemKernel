@@ -3,12 +3,12 @@
 #include "../h/system.h"
 #include "../h/thread.h"
 
-void test(void* value) {
+void userMain() {
     int *a = (int*) mem_alloc(sizeof(int));
     *a = 5;
     int *b = (int*) mem_alloc(sizeof(int));
     *b = 2;
-    int *d = (int*) mem_alloc((uint64) value);
+    int *d = (int*) mem_alloc((uint64) 20);
     *d = 5;
     int *c = (int*) mem_alloc_(3);
     c[3] = 5;
@@ -19,6 +19,10 @@ void test(void* value) {
     mem_free(b);
 }
 
+void userMainCaller(void*) {
+    userMain();
+}
+
 void main() {
     initMemory();
     initInterrupts();
@@ -26,9 +30,9 @@ void main() {
 
     thread_t thread;
     size_t testValue = 5;
-    thread_create(&thread, test, (void*) testValue);
+    thread_create(&thread, userMainCaller, (void*) testValue);
     thread_dispatch();
 
-    while(activeProcesses.rear);
+    while(activeProcesses.rear) thread_dispatch();
     turnOff();
 }

@@ -49,6 +49,8 @@ extern ProcessQueue activeProcesses;
 
 extern PCB *runningProcess;
 
+PCB* kernelProcess;
+
 PCB* createProcess();
 
 PCB* createProcessWithoutStack();

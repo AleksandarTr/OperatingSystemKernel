@@ -59,6 +59,12 @@ inline void handleExternalInterrupt(uint64 cause) {
     cause &= (uint64) -1 >> 1;
     switch (cause) {
         case TIMER:
+            runningProcess->passedTime++;
+            if(runningProcess->passedTime >= runningProcess->timeSlice) {
+                activeProcesses.put(runningProcess);
+                runningProcess = activeProcesses.get();
+                runningProcess->passedTime = 0;
+            }
             break;
         case HARDWARE_INTERRUPT: {
             int deviceID = plic_claim();
@@ -75,13 +81,19 @@ inline void handleExternalInterrupt(uint64 cause) {
 }
 
 inline void handleInternalInterrupt(void *syscall, void* arg0, void* arg1, void* arg2, void* arg3, uint64 cause) {
-//    const uint64 ILLEGAL_INSTRUCTION = 2;
-//    const uint64 READ_ACCESS_VIOLATION = 5;
-//    const uint64 WRITE_ACCESS_VIOLATION = 7;
+    const uint64 ILLEGAL_INSTRUCTION = 2;
+    const uint64 READ_ACCESS_VIOLATION = 5;
+    const uint64 WRITE_ACCESS_VIOLATION = 7;
     const uint64 USER_SYSCALL = 8;
     const uint64 PRIVILEGED_SYSCALL = 9;
 
     switch(cause) {
+        case ILLEGAL_INSTRUCTION:
+        case READ_ACCESS_VIOLATION:
+        case WRITE_ACCESS_VIOLATION:
+            if(!killProcess(runningProcess)) runningProcess = activeProcesses.get();
+            else turnOff(); //Fatal error: cannot kill rogue process
+            break;
         case USER_SYSCALL:
         case PRIVILEGED_SYSCALL:
             handleSysCall(syscall, arg0, arg1, arg2, arg3);

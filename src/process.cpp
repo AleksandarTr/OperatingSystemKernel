@@ -83,8 +83,9 @@ int killProcess(PCB* pcb) {
 }
 
 void initKernelProcess() {
-    PCB* kernel = createProcessWithoutStack();
-    runningProcess = kernel;
+    kernelProcess = createProcessWithoutStack();
+    kernelProcess->timeSlice = -1ll;
+    runningProcess = kernelProcess;
 }
 
 void ProcessQueue::put(PCB *val) {
