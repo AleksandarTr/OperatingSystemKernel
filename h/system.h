@@ -5,8 +5,6 @@
 extern "C" {
 #endif
 
-int isPrivileged();
-
 void initInterrupts();
 
 void turnOff();

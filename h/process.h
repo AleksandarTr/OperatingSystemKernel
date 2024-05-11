@@ -3,11 +3,62 @@
 
 #include "../lib/hw.h"
 
-struct PCB {
-    size_t pid = 1;
-    void* memory = nullptr;
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+struct ProcessContext {
+    uint64 ra, sp, gp, tp, t0, t1, t2, s0, s1, a0, a1, a2, a3, a4, a5, a6, a7, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, t3, t4, t5, t6;
+    uint64 pc;
 };
 
-PCB* getRunningProcess();
+struct GeneralProcessContext {
+    uint64 r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, r15, r16, r17, r18, r19, r20, r21, r22, r23, r24, r25, r26, r27, r28, r29, r30, r31;
+    uint64 pc;
+};
 
-#endif //PROJECT_PROCESS_H
+struct PCB {
+    union {
+        ProcessContext context;
+        GeneralProcessContext generalContext;
+    };
+    uint64 mode : 1;
+    uint64 pid : (sizeof(size_t) * 8 - 1);
+    void *memory;
+    void *PCBMemoryChunk;
+
+    uint64 timeSlice;
+    uint64 passedTime;
+
+    PCB *next = nullptr;
+    PCB *prev = nullptr;
+};
+
+struct ProcessQueue {
+    PCB *head = nullptr;
+    PCB *rear = nullptr;
+
+    void put(PCB* val);
+
+    static void remove(PCB* pcb);
+
+    PCB* get();
+};
+
+extern ProcessQueue activeProcesses;
+
+extern PCB *runningProcess;
+
+PCB* createProcess();
+
+PCB* createProcessWithoutStack();
+
+int killProcess(PCB*);
+
+void initKernelProcess();
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

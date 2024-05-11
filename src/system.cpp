@@ -1,58 +1,80 @@
 #include "../lib/hw.h"
 #include "../h/system.h"
-#include "../h/memory.h"
+#include "../h/process.h"
+#include "../h/thread.h"
 
-inline void handleSysCall() {
+extern "C" void* _mem_alloc(size_t);
+extern "C" int _mem_free(void*);
+extern "C" void* allocateChunk(size_t);
+
+const uint8 SOFTWARE_INTERRUPT_BIT = 1;
+const uint8 HARDWARE_INTERRUPT_BIT = 9;
+const uint8 PSW_I = 5;
+const uint8 MODE = 8;
+
+inline void handleSysCall(void *syscall, void* arg0, void* arg1, void* arg2, void* arg3) {
     const uint64 MEM_ALLOC = 1;
     const uint64 MEM_FREE = 2;
-    const uint64 PRIVILEGE_CHECK = 3;
     const uint64 ALLOC_CHUNK = 4;
+    const uint64 THREAD_CREATE = 0x11;
+    const uint64 THREAD_EXIT = 0x12;
+    const uint64 THREAD_DISPATCH = 0x13;
 
-    register uint64 syscall asm ("a0");
+    runningProcess->context.pc += 4;
 
-    asm("add sp, sp, -16\n"
-        "sd ra, 8(sp)");
-
-    switch (syscall) {
+    switch ((uint64) syscall) {
         case MEM_ALLOC:
-            asm volatile("mv a0, a1\n"
-                         "call _mem_alloc");
+            runningProcess->context.a0 = (uint64) _mem_alloc((uint64) arg0);
             break;
         case MEM_FREE:
-            asm volatile("mv a0, a1\n"
-                         "call _mem_free");
-            break;
-        case PRIVILEGE_CHECK:
-            asm volatile("csrr a0, sstatus\n"
-                       "andi a0, a0, 0b100000000\n"
-                       "srli a0, a0, 8");
+            runningProcess->context.a0 = (uint64) _mem_free(arg0);
             break;
         case ALLOC_CHUNK:
-            asm volatile("mv a0, a1\n"
-                         "call allocateChunk");
+            runningProcess->context.a0 = (uint64) allocateChunk((uint64) arg0);
+            break;
+        case THREAD_CREATE:
+            runningProcess->context.a0 = (uint64) thread_create_((thread_t*) arg0, (void (*)(void*)) arg1, (void*) arg2, (void*) arg3);
+            break;
+        case THREAD_EXIT: {
+            int result = killProcess(runningProcess);
+            if (result) runningProcess->context.a0 = result;
+            else {
+                runningProcess = activeProcesses.get();
+                runningProcess->passedTime = 0;
+            }
+            break;
+        }
+        case THREAD_DISPATCH:
+            activeProcesses.put(runningProcess);
+            runningProcess = activeProcesses.get();
+            runningProcess->passedTime = 0;
             break;
     }
-
-    asm volatile("csrr t0, sepc\n"
-               "add t0, t0, 4\n"
-               "csrw sepc, t0\n"
-               "ld ra, 8(sp)\n"
-               "add sp, sp, 16\n"
-               "mv sp, s0\n"
-               "ld s0, -8(sp)");
 }
 
 inline void handleExternalInterrupt(uint64 cause) {
-//    const uint64 TIMER = 1;
-//    const uint64 HARDWARE_INTERRUPT = 9;
+    const uint64 TIMER = 1;
+    const uint64 HARDWARE_INTERRUPT = 9;
 
     cause &= (uint64) -1 >> 1;
     switch (cause) {
-
+        case TIMER:
+            break;
+        case HARDWARE_INTERRUPT: {
+            int deviceID = plic_claim();
+            //TODO: Handle device input
+            plic_complete(deviceID);
+            break;
+        }
     }
+
+    uint64 interruptMemory;
+    asm volatile("csrr %0, sip" : "=r" (interruptMemory));
+    interruptMemory &= ~(1 << HARDWARE_INTERRUPT_BIT);
+    asm volatile("csrw sip, %0" :: "r" (interruptMemory));
 }
 
-inline void handleInternalInterrupt(uint64 cause) {
+inline void handleInternalInterrupt(void *syscall, void* arg0, void* arg1, void* arg2, void* arg3, uint64 cause) {
 //    const uint64 ILLEGAL_INSTRUCTION = 2;
 //    const uint64 READ_ACCESS_VIOLATION = 5;
 //    const uint64 WRITE_ACCESS_VIOLATION = 7;
@@ -62,23 +84,41 @@ inline void handleInternalInterrupt(uint64 cause) {
     switch(cause) {
         case USER_SYSCALL:
         case PRIVILEGED_SYSCALL:
-            handleSysCall();
+            handleSysCall(syscall, arg0, arg1, arg2, arg3);
             break;
     }
+
+    uint64 interruptMemory;
+    asm volatile("csrr %0, sip" : "=r" (interruptMemory));
+    interruptMemory &= ~(1 << SOFTWARE_INTERRUPT_BIT);
+    asm volatile("csrw sip, %0" :: "r" (interruptMemory));
 }
 
-void handleInterrupt() {
+extern "C" void handleInterrupt(void *syscall, void* arg0, void* arg1, void* arg2, void* arg3) {
     uint64 cause;
     asm volatile("csrr %0, scause" : "=r" (cause));
     
     if(cause >> 63) handleExternalInterrupt(cause);
-    else handleInternalInterrupt(cause);
-    asm volatile("sret");
+    else handleInternalInterrupt(syscall, arg0, arg1, arg2, arg3, cause);
+
+    uint64 sstatus;
+    asm volatile("csrr %0, sstatus" : "=r" (sstatus));
+    if(runningProcess->mode){
+        sstatus |= 1 << MODE;
+        sstatus &= ~(1 << PSW_I);
+    }
+    else {
+        sstatus |= 1 << PSW_I;
+        sstatus &= ~(1 << MODE);
+    }
+    asm volatile("csrw sstatus, %0" :: "r" (sstatus));
 }
+
+extern "C" void interruptContextChange();
 
 void initInterrupts() {
     const uint8 modeBits = 2;
-    uint64 stvecVal = (uint64) &handleInterrupt;
+    uint64 stvecVal = (uint64) &interruptContextChange;
     stvecVal &= ((uint32) -1 << modeBits);
     asm volatile("csrw stvec, %0" : : "r" (stvecVal));
 }
