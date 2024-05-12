@@ -2,6 +2,7 @@
 #include "../h/process.h"
 #include "../h/memory.h"
 #include "../h/system.h"
+#include "../h/c_api.h"
 
 struct _sem {
     unsigned value;
@@ -20,7 +21,7 @@ int sem_open(sem_t* handle, unsigned init) {
     register int exitCode asm("a0");
     asm volatile("mv a2, a1\n"
                  "mv a1, a0\n"
-                 "li a0, %0\n"
+                 "mv a0, %0\n"
                  "ecall" :: "r" (SEM_OPEN));
     return exitCode;
 }
@@ -41,7 +42,7 @@ int _sem_close (sem_t handle) {
 int sem_close (sem_t) {
     register int exitCode asm("a0");
     asm volatile("mv a1, a0\n"
-                 "li a0, %0\n"
+                 "mv a0, %0\n"
                  "ecall" :: "r" (SEM_CLOSE));
     return exitCode;
 }
@@ -63,7 +64,7 @@ int _sem_wait (sem_t handle) {
 int sem_wait(sem_t) {
     register int exitCode asm("a0");
     asm volatile("mv a1, a0\n"
-                 "li a0, %0\n"
+                 "mv a0, %0\n"
                  "ecall" :: "r" (SEM_WAIT));
     return exitCode;
 }
@@ -80,7 +81,7 @@ int _sem_signal(sem_t handle) {
 int sem_signal(sem_t) {
     register int exitCode asm("a0");
     asm volatile("mv a1, a0\n"
-                 "li a0, %0\n"
+                 "mv a0, %0\n"
                  "ecall" :: "r" (SEM_SIGNAL));
     return exitCode;
 }

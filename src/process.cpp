@@ -2,11 +2,13 @@
 #include "../h/memory.h"
 #include "../h/system.h"
 #include "../h/thread.h"
+#include "../h/c_api.h"
 
 ProcessQueue activeProcesses;
 ProcessQueue waitingProcesses;
 
 PCB *runningProcess = nullptr;
+PCB *kernelProcess = nullptr;
 int nextPid = 0;
 
 PCB* getRunningProcess() {

@@ -63,7 +63,7 @@ extern ProcessQueue waitingProcesses;
 
 extern PCB *runningProcess;
 
-PCB* kernelProcess;
+extern PCB* kernelProcess;
 
 PCB* createProcess();
 

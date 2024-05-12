@@ -9,15 +9,9 @@ extern "C" {
 
 typedef PCB *thread_t;
 
-int thread_create (thread_t* handle, void(*start_routine)(void*),void* arg);
-
 int _thread_create (thread_t* handle, void(*start_routine)(void*),void* arg);
 
 int _thread_create_ (thread_t* handle, void(*start_routine)(void*), void* arg, void* stack_space);
-
-int thread_exit();
-
-void thread_dispatch();
 
 int _thread_exit();
 

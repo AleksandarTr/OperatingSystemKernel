@@ -1,4 +1,4 @@
-.global turnOff
+.global _turn_off
 .global interruptContextChange
 
 _turn_off:

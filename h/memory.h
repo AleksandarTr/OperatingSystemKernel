@@ -19,13 +19,13 @@ void *_mem_alloc_(size_t);
 
 void* _mem_alloc(size_t);
 
-void *mem_alloc(size_t size);
-
-int mem_free(void *);
+int _mem_free(void *);
 
 void* _allocate_chunk(size_t size);
 
 int _free_chunk(InternalMemoryChunk* memChunk);
+
+void _free_chunk_list(void*);
 
 #ifdef __cplusplus
 }

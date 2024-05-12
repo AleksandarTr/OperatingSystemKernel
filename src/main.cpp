@@ -2,6 +2,7 @@
 #include "../h/process.h"
 #include "../h/system.h"
 #include "../h/thread.h"
+#include "../h/c_api.h"
 
 void userMain() {
     int *a = (int*) mem_alloc(sizeof(int));
@@ -24,10 +25,7 @@ void main() {
     _init_interrupts();
     _init_kernel_process();
 
-    size_t testValue = 5;
     createHeavyProcess(userMain);
-    thread_dispatch();
-
-    while(activeProcesses.empty()) thread_dispatch();
+    while(!activeProcesses.empty()) thread_dispatch();
     _turn_off();
 }

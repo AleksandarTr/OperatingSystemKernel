@@ -1,12 +1,14 @@
 #include "../h/thread.h"
 #include "../h/system.h"
+#include "../h/memory.h"
+#include "../h/c_api.h"
 
 int thread_create (thread_t* handle, void(*start_routine)(void*),void* arg) {
     register int exitCode asm("a0");
     asm volatile("mv a3, a2\n"
                  "mv a2, a1\n"
                  "mv a1, a0\n"
-                 "li a0, %0\n"
+                 "mv a0, %0\n"
                  "ecall" :: "r" (REGULAR_THREAD_CREATE));
     return exitCode;
 };
@@ -57,8 +59,15 @@ int thread_exit() {
 }
 
 int _thread_exit() {
+    MemoryHeader *memory = runningProcess->memory;
     int result = killProcess(runningProcess);
     if (result) return result;
+
+    if(--memory->referenceCount == 0) {
+        _free_chunk_list(memory->memory);
+        _free_chunk((InternalMemoryChunk*) ((char*) memory - sizeof(InternalMemoryChunk)));
+    }
+
     runningProcess = activeProcesses.get();
     runningProcess->passedTime = 0;
     return 0;

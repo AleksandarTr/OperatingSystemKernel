@@ -1,6 +1,8 @@
 #include "../h/memory.h"
+#include "../h/c_api.h"
 #include "../h/process.h"
 #include "../h/system.h"
+#include "../h/thread.h"
 
 struct MemoryFragment { // Part of the assignable memory area of a memory chunk
     size_t freeFlag : 1; // 1 if free, otherwise 0
@@ -250,7 +252,10 @@ void* _allocate_chunk(size_t size) {
     //if(size == 0 || !isPrivileged()) return nullptr;
     FreeMemoryChunk* allocatedChunk = memRoot;
     if(!allocatedChunk || allocatedChunk->size < size) return nullptr;
-    if(!allocatedChunk->freeFlag) return nullptr; //TODO: Fatal error: memory corruption, turn off pc
+    if(!allocatedChunk->freeFlag) {
+        _turn_off();
+        return nullptr; //Fatal error: memory corruption
+    }
 
     //Remove memory chunk from heap
     removeChunk();
@@ -285,7 +290,7 @@ void tryChunkMerge(FreeMemoryChunk* memChunk) {
 
 int _free_chunk(InternalMemoryChunk* memChunk) {
     if(!memChunk) return -1; //Invalid argument
-    if(memChunk->freeFlag) return -2; //TODO: Trying to free a free chunk, kill the process
+    if(memChunk->freeFlag) return -2; //Error: Trying to free a free chunk
     memChunk->freeFlag = 1;
     FreeMemoryChunk* prevChunk = (FreeMemoryChunk*) memChunk->previousChunk;
 
@@ -408,7 +413,7 @@ void* _mem_alloc_(size_t size) {
 void *mem_alloc(size_t) {
     register void* result asm("a0");
     asm volatile("mv a1, a0\n"
-                 "li a0, %0\n"
+                 "mv a0, %0\n"
                  "ecall" :: "r" (REGULAR_MEM_ALLOC));
     return result;
 }
@@ -440,7 +445,10 @@ void *_mem_alloc(size_t size) {
             }
 
             if(fragItr->freeFlag) {
-                if(fragItr->size >= size) return nullptr; //TODO: Memory chunk corruption, kill process
+                if(fragItr->size >= size) {
+                    _thread_exit();
+                    return nullptr; //Memory chunk corruption
+                }
                 if(tryExpandingChunk(itr, size - fragItr->size)) {
                     fragItr->size += (size - fragItr->size + MEM_BLOCK_SIZE - 1) / MEM_BLOCK_SIZE * MEM_BLOCK_SIZE;
                     itr->largestFreeFragment = fragItr->size;
@@ -483,7 +491,7 @@ void *_mem_alloc(size_t size) {
         fragItr = (MemoryFragment*)((char*) fragItr + fragItr->size + sizeof(MemoryFragment));
     }
 
-    //TODO: Memory chunk corruption; kill process
+    _thread_exit();
     return nullptr;
 }
 
@@ -502,7 +510,10 @@ int _mem_free(void *fragment) {
     PCB *pcb = runningProcess;
     AllocationMemoryChunk* itr = (AllocationMemoryChunk*) pcb->memory;
     MemoryFragment *memFrag = (MemoryFragment*) ((char*) fragment - sizeof(MemoryFragment));
-    if(memFrag->freeFlag) return -3; //TODO: Trying to deallocate a free fragment, kill the process
+    if(memFrag->freeFlag) {
+        _thread_exit();
+        return -3; //Trying to deallocate a free fragment
+    }
 
     //Find the memory chunk to which the fragment belongs
     bool found = false;
@@ -515,8 +526,14 @@ int _mem_free(void *fragment) {
         prev = itr;
         itr = itr->nextChunk;
     }
-    if(!found) return -4; //TODO: Trying to deallocate a fragment, which does not belong the process, kill the process
-    if(memFrag->size > itr->size * MEM_BLOCK_SIZE) return -5; //TODO: Fragment corrupted, kill the process
+    if(!found) {
+        _thread_exit();
+        return -4; //Trying to deallocate a fragment, which does not belong the process
+    }
+    if(memFrag->size > itr->size * MEM_BLOCK_SIZE) {
+        _thread_exit();
+        return -5; //Fatal Error: Fragment corrupted
+    }
 
     //Find the previous fragment
     MemoryFragment *prevFrag = nullptr;
@@ -527,7 +544,10 @@ int _mem_free(void *fragment) {
         chunkSize -= fragItr->size + sizeof(MemoryFragment);
         fragItr = (MemoryFragment*) ((char*) fragItr + fragItr->size + sizeof(MemoryFragment));
     }
-    if(memFrag != fragItr) return -6; //TODO: Memory chunk is corrupted, kill the process
+    if(memFrag != fragItr) {
+        _thread_exit();
+        return -6; //Memory chunk is corrupted
+    }
 
     //Try merging the newly freed fragment with the next and the previous fragment
     memFrag->freeFlag = true;
@@ -546,7 +566,16 @@ int _mem_free(void *fragment) {
 int mem_free(void*) {
     register int exitCode asm("a0");
     asm volatile("mv a1, a0\n"
-                 "li a0, %0\n"
+                 "mv a0, %0\n"
                  "ecall" :: "r" (MEM_FREE));
     return exitCode;
+}
+
+void _free_chunk_list(void* list) {
+    auto *itr = (AllocationMemoryChunk*) list;
+    while(itr) {
+        AllocationMemoryChunk* prev = itr;
+        itr = itr->nextChunk;
+        _free_chunk(prev);
+    }
 }
