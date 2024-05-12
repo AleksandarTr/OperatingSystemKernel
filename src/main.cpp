@@ -10,7 +10,7 @@ void userMain() {
     *b = 2;
     int *d = (int*) mem_alloc((uint64) 20);
     *d = 5;
-    int *c = (int*) mem_alloc_(3);
+    int *c = (int*) mem_alloc(3 * MEM_BLOCK_SIZE);
     c[3] = 5;
 
     mem_free(a);
@@ -19,20 +19,15 @@ void userMain() {
     mem_free(b);
 }
 
-void userMainCaller(void*) {
-    userMain();
-}
-
 void main() {
-    initMemory();
-    initInterrupts();
-    initKernelProcess();
+    _init_memory();
+    _init_interrupts();
+    _init_kernel_process();
 
-    thread_t thread;
     size_t testValue = 5;
-    thread_create(&thread, userMainCaller, (void*) testValue);
+    createHeavyProcess(userMain);
     thread_dispatch();
 
-    while(activeProcesses.rear) thread_dispatch();
-    turnOff();
+    while(activeProcesses.empty()) thread_dispatch();
+    _turn_off();
 }

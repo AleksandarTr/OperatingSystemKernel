@@ -1,7 +1,7 @@
 .global turnOff
 .global interruptContextChange
 
-turnOff:
+_turn_off:
     li x1, 0x5555
     li x2, 0x100000
     sw x1, 0(x2)

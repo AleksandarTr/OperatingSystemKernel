@@ -1,6 +1,17 @@
 #include "../h/thread.h"
+#include "../h/system.h"
 
 int thread_create (thread_t* handle, void(*start_routine)(void*),void* arg) {
+    register int exitCode asm("a0");
+    asm volatile("mv a3, a2\n"
+                 "mv a2, a1\n"
+                 "mv a1, a0\n"
+                 "li a0, %0\n"
+                 "ecall" :: "r" (REGULAR_THREAD_CREATE));
+    return exitCode;
+};
+
+int _thread_create (thread_t* handle, void(*start_routine)(void*),void* arg) {
     if(!handle) return -1;
     *handle = createProcess();
     if(!*handle) return -2;
@@ -8,11 +19,12 @@ int thread_create (thread_t* handle, void(*start_routine)(void*),void* arg) {
     (*handle)->context.a0 = (uint64) arg;
     (*handle)->context.ra = (uint64) &thread_exit;
     (*handle)->memory = runningProcess->memory;
+    runningProcess->memory->referenceCount++;
     activeProcesses.put(*handle);
     return 0;
 }
 
-int thread_create_ (thread_t* handle, void(*start_routine)(void*), void* arg, void* stack_space) {
+int _thread_create_ (thread_t* handle, void(*start_routine)(void*), void* arg, void* stack_space) {
     if(!handle) return -1;
     *handle = createProcessWithoutStack();
     if(!*handle) return -2;
@@ -21,6 +33,7 @@ int thread_create_ (thread_t* handle, void(*start_routine)(void*), void* arg, vo
     (*handle)->context.ra = (uint64) &thread_exit;
     (*handle)->context.a0 = (uint64) arg;
     (*handle)->memory = runningProcess->memory;
+    runningProcess->memory->referenceCount++;
     activeProcesses.put(*handle);
     return 0;
 }
@@ -30,9 +43,23 @@ void thread_dispatch() {
                  "ecall");
 }
 
+void _thread_dispatch() {
+    activeProcesses.put(runningProcess);
+    runningProcess = activeProcesses.get();
+    runningProcess->passedTime = 0;
+}
+
 int thread_exit() {
     register int exitCode asm("a0");
     asm volatile("li a0, 0x12\n"
                  "ecall");
     return exitCode;
+}
+
+int _thread_exit() {
+    int result = killProcess(runningProcess);
+    if (result) return result;
+    runningProcess = activeProcesses.get();
+    runningProcess->passedTime = 0;
+    return 0;
 }

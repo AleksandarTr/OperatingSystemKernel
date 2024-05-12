@@ -13,18 +13,19 @@ struct InternalMemoryChunk {
     void* previousChunk; // Chunk behind this one in memory, null if the previous chunk is allocated; used for merging free chunks into larger chunks
 };
 
-void initMemory();
+void _init_memory();
 
-void *mem_alloc_(size_t size);
+void *_mem_alloc_(size_t);
+
+void* _mem_alloc(size_t);
 
 void *mem_alloc(size_t size);
 
 int mem_free(void *);
 
-void* allocateChunk(size_t size);
+void* _allocate_chunk(size_t size);
 
-struct InternalMemoryChunk;
-int freeChunk(InternalMemoryChunk* memChunk);
+int _free_chunk(InternalMemoryChunk* memChunk);
 
 #ifdef __cplusplus
 }
