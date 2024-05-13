@@ -4,6 +4,23 @@
 #include "../h/thread.h"
 #include "../h/c_api.h"
 
+struct Arg {
+    int num;
+    sem_t sem;
+    volatile int done;
+};
+
+void adder(void* arg){
+    auto par = (Arg*) arg;
+    while(par->num < 100) {
+        sem_wait(par->sem);
+        for(long long i = 0; i < 100000000; i++);
+        if(par->num < 100) par->num++;
+        sem_signal(par->sem);
+    }
+    par->done++;
+}
+
 void userMain() {
     int *a = (int*) mem_alloc(sizeof(int));
     *a = 5;
@@ -13,6 +30,19 @@ void userMain() {
     *d = 5;
     int *c = (int*) mem_alloc(3 * MEM_BLOCK_SIZE);
     c[3] = 5;
+
+    sem_t mutex;
+    sem_open(&mutex, 1);
+    Arg par;
+    par.num = 0;
+    par.done = 0;
+    par.sem = mutex;
+    for(int i = 0; i < 5; i++) {
+        thread_t handle;
+        thread_create(&handle, adder, &par);
+    }
+
+    while(par.done < 5) thread_dispatch();
 
     mem_free(a);
     mem_free(c);

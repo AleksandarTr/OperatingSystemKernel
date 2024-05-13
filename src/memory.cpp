@@ -318,9 +318,9 @@ inline void allocateFragment(AllocationMemoryChunk* chunk, MemoryFragment *frag,
 inline void initFragmentInChunk(AllocationMemoryChunk* memChunk, PCB *pcb) {
     //Add chunk to the process' memory chunks
     memChunk->largestFreeFragment = memChunk->size * MEM_BLOCK_SIZE - sizeof(MemoryFragment) - sizeof(AllocationMemoryChunk);
-    memChunk->nextChunk = (AllocationMemoryChunk*) pcb->memory;
+    memChunk->nextChunk = (AllocationMemoryChunk*) pcb->memoryHeader->memory;
     memChunk->fragmentCount = fragmentStartingCount;
-    pcb->memory->memory = memChunk;
+    pcb->memoryHeader->memory = memChunk;
 
     //Make one fragment which occupies the whole free space of the memory chunk
     MemoryFragment* firstFrag = (MemoryFragment*) ((char*) memChunk + sizeof(AllocationMemoryChunk));
@@ -331,9 +331,9 @@ inline void initFragmentInChunk(AllocationMemoryChunk* memChunk, PCB *pcb) {
 inline void initFragmentsInChunk(AllocationMemoryChunk* memChunk, PCB *pcb) {
     //Add chunk to the process' memory chunks
     memChunk->largestFreeFragment = MEM_BLOCK_SIZE - 2 * sizeof(MemoryFragment) - sizeof(AllocationMemoryChunk);
-    memChunk->nextChunk = (AllocationMemoryChunk*) pcb->memory;
+    memChunk->nextChunk = (AllocationMemoryChunk*) pcb->memoryHeader->memory;
     memChunk->fragmentCount = fragmentStartingCount + 1;
-    pcb->memory->memory = memChunk;
+    pcb->memoryHeader->memory = memChunk;
 
     //Make one fragment which occupies the whole free space of the memory chunk
     MemoryFragment* firstFrag = (MemoryFragment*) ((char*) memChunk + sizeof(AllocationMemoryChunk));
@@ -379,7 +379,7 @@ bool tryExpandingChunk(AllocationMemoryChunk* memChunk, size_t size) {
 void* _mem_alloc_(size_t size) {
     PCB *pcb = runningProcess;
 
-    AllocationMemoryChunk *itr = (AllocationMemoryChunk*) pcb->memory;
+    AllocationMemoryChunk *itr = (AllocationMemoryChunk*) pcb->memoryHeader->memory;
     MemoryFragment* res;
     while(itr) {
         if(itr->largestFreeFragment < size * MEM_BLOCK_SIZE) {
@@ -423,11 +423,11 @@ void *_mem_alloc(size_t size) {
     size_t blockSize = (size + sizeof(AllocationMemoryChunk) + sizeof(MemoryFragment) + MEM_BLOCK_SIZE - 1) / MEM_BLOCK_SIZE;
 
     //Find a chunk, which has enough space to allocate the requested size
-    AllocationMemoryChunk *itr = (AllocationMemoryChunk*) pcb->memory;
+    AllocationMemoryChunk *itr = (AllocationMemoryChunk*) pcb->memoryHeader->memory;
     while(itr && itr->largestFreeFragment < size) itr = itr->nextChunk;
 
     if(!itr) {
-        itr = (AllocationMemoryChunk*) pcb->memory;
+        itr = (AllocationMemoryChunk*) pcb->memoryHeader->memory;
         while(itr) {
             if(itr->fragmentCount < maxFragmentCount) {
                 FreeMemoryChunk *nextChunk = (FreeMemoryChunk *) ((char *) itr + itr->size * MEM_BLOCK_SIZE);
@@ -508,7 +508,7 @@ inline void tryFragmentMerge(MemoryFragment* memFrag, AllocationMemoryChunk* mem
 
 int _mem_free(void *fragment) {
     PCB *pcb = runningProcess;
-    AllocationMemoryChunk* itr = (AllocationMemoryChunk*) pcb->memory;
+    AllocationMemoryChunk* itr = (AllocationMemoryChunk*) pcb->memoryHeader->memory;
     MemoryFragment *memFrag = (MemoryFragment*) ((char*) fragment - sizeof(MemoryFragment));
     if(memFrag->freeFlag) {
         _thread_exit();
@@ -557,7 +557,7 @@ int _mem_free(void *fragment) {
     //If there are no more assigned fragments left in the chunk, free the chunk
     if(itr->largestFreeFragment == itr->size * MEM_BLOCK_SIZE - sizeof(AllocationMemoryChunk) - sizeof(MemoryFragment)) {
         if(prev) prev->nextChunk = itr->nextChunk;
-        else pcb->memory->memory = itr->nextChunk;
+        else pcb->memoryHeader->memory = itr->nextChunk;
         return _free_chunk(itr);
     }
     return 0;

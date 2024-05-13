@@ -11,9 +11,11 @@ struct _sem {
 
 int _sem_open (sem_t* handle, unsigned init) {
     if(!handle) return -1;
-    *handle = (sem_t) mem_alloc(sizeof(_sem));
+    *handle = (sem_t) _mem_alloc(sizeof(_sem));
     if(!*handle) return -2;
     (*handle)->value = init;
+    (*handle)->blocked.head = nullptr;
+    (*handle)->blocked.rear = nullptr;
     return 0;
 }
 
@@ -28,7 +30,7 @@ int sem_open(sem_t* handle, unsigned init) {
 
 int _sem_close (sem_t handle) {
     ProcessQueue blockedCopy = handle->blocked;
-    int result = mem_free(handle);
+    int result = _mem_free(handle);
     if(result) return result;
 
     while(PCB* blockedProcess = blockedCopy.get()) {
@@ -50,15 +52,15 @@ int sem_close (sem_t) {
 inline void blockProcess(sem_t handle) {
     handle->blocked.put(runningProcess);
     runningProcess = activeProcesses.get();
+    runningProcess->passedTime = 0;
 }
 
-int _sem_wait (sem_t handle) {
+void _sem_wait (sem_t handle) {
     if(handle->value > 0) {
         handle->value--;
-        return 0;
+        runningProcess->context.a0 = 0;
     }
-    blockProcess(handle);
-    return 0;
+    else blockProcess(handle);
 }
 
 int sem_wait(sem_t) {

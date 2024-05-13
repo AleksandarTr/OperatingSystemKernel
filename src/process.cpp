@@ -54,11 +54,11 @@ void initPCB(PCB *pcb) {
     pcb->pid = nextPid++;
     zeroContext(pcb);
     pcb->context.sp = (uint64) pcb - (uint64) pcb % 16;
-    pcb->memory = nullptr;
-    pcb->next = nullptr;
-    pcb->prev = nullptr;
+    pcb->memoryHeader = nullptr;
     pcb->mode = 0;
     pcb->timeSlice = DEFAULT_TIME_SLICE;
+    pcb->waitTime = 0;
+    pcb->blockedQueue = nullptr;
 }
 
 PCB* createProcess() {
@@ -72,11 +72,24 @@ PCB* createProcess() {
 }
 
 PCB* createProcessWithoutStack() {
-    InternalMemoryChunk* processChunk = (InternalMemoryChunk*) _allocate_chunk((sizeof(PCB) + sizeof(InternalMemoryChunk) + MEM_BLOCK_SIZE - 1) / MEM_BLOCK_SIZE);
+    auto* processChunk = (InternalMemoryChunk*) _allocate_chunk((sizeof(PCB) + sizeof(InternalMemoryChunk) + MEM_BLOCK_SIZE - 1) / MEM_BLOCK_SIZE);
+    if(!processChunk) return nullptr;
     PCB* pcb = (PCB*) ((char*) processChunk + sizeof(InternalMemoryChunk));
     pcb->PCBMemoryChunk = processChunk;
     initPCB(pcb);
     return pcb;
+}
+
+void* initMemoryHeader(PCB* process) {
+    void* memoryHeader = _allocate_chunk(sizeof(InternalMemoryChunk) + sizeof(MemoryHeader));
+    if(!memoryHeader) {
+        _free_chunk((InternalMemoryChunk*) process->PCBMemoryChunk);
+        return nullptr;
+    }
+    process->memoryHeader = (MemoryHeader*) ((char*) memoryHeader + sizeof(InternalMemoryChunk));
+    process->memoryHeader->memory = nullptr;
+    process->memoryHeader->referenceCount = 1;
+    return memoryHeader;
 }
 
 PCB* createHeavyProcess(void (*mainFun)()) {
@@ -84,16 +97,7 @@ PCB* createHeavyProcess(void (*mainFun)()) {
     if(!process) return nullptr;
     process->context.pc = (uint64) mainFun;
     process->context.ra = (uint64) &thread_exit;
-
-    void* memoryHeader = _allocate_chunk(sizeof(InternalMemoryChunk) + sizeof(MemoryHeader));
-    if(!memoryHeader) {
-        _free_chunk((InternalMemoryChunk*) process->PCBMemoryChunk);
-        return nullptr;
-    }
-    process->memory = (MemoryHeader*) ((char*) memoryHeader + sizeof(InternalMemoryChunk));
-    process->memory->memory = nullptr;
-    process->memory->referenceCount = 1;
-
+    if(!initMemoryHeader(process)) return nullptr;
     activeProcesses.put(process);
     return process;
 }
@@ -107,30 +111,61 @@ int killProcess(PCB* pcb) {
 
 void _init_kernel_process() {
     kernelProcess = createProcessWithoutStack();
+    if(!kernelProcess) _turn_off(); //Fatal error: Cannot allocate space for the kernel
+    if(!initMemoryHeader(kernelProcess)) _turn_off(); //Fatal error: Cannot allocate space for the kernel
     kernelProcess->timeSlice = -1ll;
     runningProcess = kernelProcess;
 }
 
+void* kernelAlloc(size_t size) {
+    PCB* temp = runningProcess;
+    runningProcess = kernelProcess;
+    void* result = _mem_alloc(size);
+    runningProcess = temp;
+    return result;
+}
+
+int kernelFree(void* mem) {
+    PCB* temp = runningProcess;
+    runningProcess = kernelProcess;
+    int exitCode = _mem_free(mem);
+    runningProcess = temp;
+    return exitCode;
+}
+
 void ProcessQueue::put(PCB *val) {
-    if(rear) rear->next = val;
-    else head = val;
-    val->prev = rear;
-    rear = val;
+    auto* node = (PCBNode*) kernelAlloc(sizeof(PCBNode));
+    if(!node) _turn_off(); //Fatal error: cannot allocate memory for scheduling
+    node->pcb = val;
+    node->next = nullptr;
+
+    if(rear) rear->next = node;
+    else head = node;
+    node->prev = rear;
+    rear = node;
 }
 
 PCB *ProcessQueue::get() {
-    PCB* result = head;
+    PCBNode* oldNode = head;
     if(head) head = head->next;
     if(!head) rear = nullptr;
     else head->prev = nullptr;
+
+    PCB* result = oldNode->pcb;
+    if(kernelFree(oldNode)) _turn_off(); //Fatal error: Cannot deallocate kernel memory;
     return result;
 }
 
 void ProcessQueue::remove(PCB *pcb) {
-    if(pcb->prev) pcb->prev->next = pcb->next;
-    else head = pcb->next;
-    if(pcb->next) pcb->next->prev = pcb->prev;
-    else rear = pcb->prev;
+    PCBNode *itr = head;
+    while(itr && itr->pcb != pcb) itr = itr->next;
+    if(!itr) return;
+
+    if(itr->prev) itr->prev->next = itr->next;
+    else head = itr->next;
+    if(itr->next) itr->next->prev = itr->prev;
+    else rear = itr->prev;
+    kernelFree(itr);
 }
 
 bool ProcessQueue::empty() {

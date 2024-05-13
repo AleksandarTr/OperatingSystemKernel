@@ -36,7 +36,7 @@ inline void handleSysCall(void *syscall, void* arg0, void* arg1, void* arg2, voi
             runningProcess->context.a0 = (uint64) _thread_create_((thread_t*) arg0, (void (*)(void*)) arg1, (void*) arg2, (void*) arg3);
             break;
         case THREAD_EXIT:
-            runningProcess->context.a0 = (uint64) _thread_exit();
+            _thread_exit();
             break;
         case THREAD_DISPATCH:
             _thread_dispatch();
@@ -48,7 +48,7 @@ inline void handleSysCall(void *syscall, void* arg0, void* arg1, void* arg2, voi
             runningProcess->context.a0 = (uint64) _sem_close((sem_t) arg0);
             break;
         case SEM_WAIT:
-            runningProcess->context.a0 = (uint64) _sem_wait((sem_t) arg0);
+            _sem_wait((sem_t) arg0);
             break;
         case SEM_SIGNAL:
             runningProcess->context.a0 = (uint64) _sem_signal((sem_t) arg0);
@@ -56,31 +56,37 @@ inline void handleSysCall(void *syscall, void* arg0, void* arg1, void* arg2, voi
     }
 }
 
+inline void handleTimer() {
+    runningProcess->passedTime++;
+    if(runningProcess->passedTime >= runningProcess->timeSlice) {
+        activeProcesses.put(runningProcess);
+        runningProcess = activeProcesses.get();
+        runningProcess->passedTime = 0;
+    }
+}
+
 inline void handleExternalInterrupt(uint64 cause) {
     const uint64 TIMER = 1;
     const uint64 HARDWARE_INTERRUPT = 9;
 
+    uint64 interruptMemory;
+    asm volatile("csrr %0, sip" : "=r" (interruptMemory));
+
     cause &= (uint64) -1 >> 1;
     switch (cause) {
         case TIMER:
-            runningProcess->passedTime++;
-            if(runningProcess->passedTime >= runningProcess->timeSlice) {
-                activeProcesses.put(runningProcess);
-                runningProcess = activeProcesses.get();
-                runningProcess->passedTime = 0;
-            }
+            handleTimer();
+            interruptMemory &= ~(1ull << SOFTWARE_INTERRUPT_BIT);
             break;
         case HARDWARE_INTERRUPT: {
             int deviceID = plic_claim();
             //TODO: Handle device input
             plic_complete(deviceID);
+            interruptMemory &= ~(1ull << HARDWARE_INTERRUPT_BIT);
             break;
         }
     }
 
-    uint64 interruptMemory;
-    asm volatile("csrr %0, sip" : "=r" (interruptMemory));
-    interruptMemory &= ~(1 << HARDWARE_INTERRUPT_BIT);
     asm volatile("csrw sip, %0" :: "r" (interruptMemory));
 }
 
@@ -106,7 +112,7 @@ inline void handleInternalInterrupt(void *syscall, void* arg0, void* arg1, void*
 
     uint64 interruptMemory;
     asm volatile("csrr %0, sip" : "=r" (interruptMemory));
-    interruptMemory &= ~(1 << SOFTWARE_INTERRUPT_BIT);
+    interruptMemory &= ~(1ull << SOFTWARE_INTERRUPT_BIT);
     asm volatile("csrw sip, %0" :: "r" (interruptMemory));
 }
 
@@ -120,12 +126,12 @@ extern "C" void handleInterrupt(void *syscall, void* arg0, void* arg1, void* arg
     uint64 sstatus;
     asm volatile("csrr %0, sstatus" : "=r" (sstatus));
     if(runningProcess->mode){
-        sstatus |= 1 << MODE;
-        sstatus &= ~(1 << PSW_I);
+        sstatus |= 1ull << MODE;
+        sstatus &= ~(1ull << PSW_I);
     }
     else {
-        sstatus |= 1 << PSW_I;
-        sstatus &= ~(1 << MODE);
+        sstatus |= 1ull << PSW_I;
+        sstatus &= ~(1ull << MODE);
     }
     asm volatile("csrw sstatus, %0" :: "r" (sstatus));
 }

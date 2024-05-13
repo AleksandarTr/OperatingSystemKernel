@@ -19,9 +19,15 @@ struct GeneralProcessContext {
 
 struct PCB;
 
+struct PCBNode {
+    PCB* pcb;
+    PCBNode* next;
+    PCBNode* prev;
+};
+
 struct ProcessQueue {
-    PCB *head = nullptr;
-    PCB *rear = nullptr;
+    PCBNode *head = nullptr;
+    PCBNode *rear = nullptr;
 
     void put(PCB* val);
 
@@ -44,7 +50,7 @@ struct PCB {
     };
     uint64 mode : 1;
     uint64 pid : (sizeof(size_t) * 8 - 1);
-    MemoryHeader *memory;
+    MemoryHeader *memoryHeader;
     void *PCBMemoryChunk;
 
     uint64 waitTime = 0;
@@ -52,9 +58,6 @@ struct PCB {
 
     uint64 timeSlice;
     uint64 passedTime;
-
-    PCB *next = nullptr;
-    PCB *prev = nullptr;
 };
 
 extern ProcessQueue activeProcesses;
@@ -72,6 +75,10 @@ PCB* createProcessWithoutStack();
 PCB* createHeavyProcess(void (*)());
 
 int killProcess(PCB*);
+
+void* kernelAlloc(size_t size);
+
+int kernelFree(void*);
 
 void _init_kernel_process();
 

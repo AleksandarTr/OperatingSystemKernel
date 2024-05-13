@@ -20,8 +20,8 @@ int _thread_create (thread_t* handle, void(*start_routine)(void*),void* arg) {
     (*handle)->context.pc = (uint64) start_routine;
     (*handle)->context.a0 = (uint64) arg;
     (*handle)->context.ra = (uint64) &thread_exit;
-    (*handle)->memory = runningProcess->memory;
-    runningProcess->memory->referenceCount++;
+    (*handle)->memoryHeader = runningProcess->memoryHeader;
+    runningProcess->memoryHeader->referenceCount++;
     activeProcesses.put(*handle);
     return 0;
 }
@@ -34,15 +34,15 @@ int _thread_create_ (thread_t* handle, void(*start_routine)(void*), void* arg, v
     (*handle)->context.pc = (uint64) start_routine;
     (*handle)->context.ra = (uint64) &thread_exit;
     (*handle)->context.a0 = (uint64) arg;
-    (*handle)->memory = runningProcess->memory;
-    runningProcess->memory->referenceCount++;
+    (*handle)->memoryHeader = runningProcess->memoryHeader;
+    runningProcess->memoryHeader->referenceCount++;
     activeProcesses.put(*handle);
     return 0;
 }
 
 void thread_dispatch() {
-    asm volatile("li a0, 0x13\n"
-                 "ecall");
+    asm volatile("mv a0, %0\n"
+                 "ecall" :: "r" (THREAD_DISPATCH));
 }
 
 void _thread_dispatch() {
@@ -53,15 +53,18 @@ void _thread_dispatch() {
 
 int thread_exit() {
     register int exitCode asm("a0");
-    asm volatile("li a0, 0x12\n"
-                 "ecall");
+    asm volatile("mv a0, %0\n"
+                 "ecall" :: "r" (THREAD_EXIT));
     return exitCode;
 }
 
 int _thread_exit() {
-    MemoryHeader *memory = runningProcess->memory;
+    MemoryHeader *memory = runningProcess->memoryHeader;
     int result = killProcess(runningProcess);
-    if (result) return result;
+    if (result) {
+        runningProcess->context.a0 = result;
+        return result;
+    }
 
     if(--memory->referenceCount == 0) {
         _free_chunk_list(memory->memory);
