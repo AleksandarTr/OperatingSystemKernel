@@ -68,7 +68,7 @@ int _thread_exit() {
 
     if(--memory->referenceCount == 0) {
         _free_chunk_list(memory->memory);
-        _free_chunk((InternalMemoryChunk*) ((char*) memory - sizeof(InternalMemoryChunk)));
+        _free_chunk((_internal_memory_chunk*) ((char*) memory - sizeof(_internal_memory_chunk)));
     }
 
     runningProcess = activeProcesses.get();

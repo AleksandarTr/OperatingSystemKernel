@@ -316,11 +316,9 @@ inline void _init_fragments_in_chunk(_allocation_memory_chunk* mem_chunk, PCB *p
 inline void _find_largest_fragment(_allocation_memory_chunk* mem_chunk) {
     //Find the largest free fragment in the given chunk
     mem_chunk->largest_free_fragment = 0;
-    size_t chunk_size = mem_chunk->size * MEM_BLOCK_SIZE - sizeof(_allocation_memory_chunk);
     _memory_fragment *frag_itr = (_memory_fragment*)((char*) mem_chunk + sizeof(_allocation_memory_chunk));
-    while(chunk_size > 0) {
+    for(int i = 0; i < mem_chunk->fragment_count; i++){
         if(frag_itr->free_flag && mem_chunk->largest_free_fragment < frag_itr->size) mem_chunk->largest_free_fragment = frag_itr->size;
-        chunk_size -= frag_itr->size + sizeof(_memory_fragment);
         frag_itr = (_memory_fragment*)((char*) frag_itr + frag_itr->size + sizeof(_memory_fragment));
     }
 }
@@ -355,15 +353,12 @@ void* _mem_alloc_(size_t size) {
             continue;
         }
         res = (_memory_fragment*)((char*) itr + sizeof(_allocation_memory_chunk));
-        size_t chunk_size = itr->size * MEM_BLOCK_SIZE - sizeof(_allocation_memory_chunk);
 
-        while(chunk_size > 0) {
+        for(int i = 0; i < itr->fragment_count; i++) {
             if(((size_t) res + sizeof(_memory_fragment)) % MEM_BLOCK_SIZE == 0 && res->size >= size * MEM_BLOCK_SIZE) {
                 _allocate_fragment(itr, res, size * MEM_BLOCK_SIZE);
                 return (char*) res + sizeof(_memory_fragment);
             }
-
-            chunk_size -= res->size + sizeof(_memory_fragment);
             res = (_memory_fragment*)((char*) res + sizeof(_memory_fragment) + res->size);
         }
         itr = itr->next_chunk;
@@ -406,11 +401,8 @@ void *_mem_alloc(size_t size) {
 
         if(itr) {
             _memory_fragment *frag_itr = (_memory_fragment*) ((char*) itr + sizeof(_allocation_memory_chunk));
-            size_t chunk_size = itr->size * MEM_BLOCK_SIZE - sizeof(_allocation_memory_chunk) - sizeof(_memory_fragment) - frag_itr->size;
-            while(chunk_size > 0) {
+            for(int i = 0; i < itr->fragment_count; i++)
                 frag_itr = (_memory_fragment*) ((char*) frag_itr + sizeof(_memory_fragment) + frag_itr->size);
-                chunk_size -= frag_itr->size + sizeof(_memory_fragment);
-            }
 
             if(frag_itr->free_flag) {
                 if(frag_itr->size >= size) {
@@ -444,9 +436,8 @@ void *_mem_alloc(size_t size) {
     }
 
     //Find the fragment which can hold the requested size
-    size_t chunk_size = itr->size * MEM_BLOCK_SIZE - sizeof(_allocation_memory_chunk);
     _memory_fragment *frag_itr = (_memory_fragment*)((char*) itr + sizeof(_allocation_memory_chunk));
-    while(chunk_size > 0) {
+    for(int i = 0; i < itr->fragment_count; i++) {
         if(frag_itr->free_flag && frag_itr->size >= size) {
             //The fragment is found, allocated and returned
             size_t frag_size = frag_itr->size;
@@ -454,8 +445,6 @@ void *_mem_alloc(size_t size) {
             if(itr->largest_free_fragment == frag_size) _find_largest_fragment(itr); //Update largest_free_fragment if needed
             return (char*) frag_itr + sizeof(_memory_fragment);
         }
-
-        chunk_size -= frag_itr->size + sizeof(_memory_fragment);
         frag_itr = (_memory_fragment*)((char*) frag_itr + frag_itr->size + sizeof(_memory_fragment));
     }
 
@@ -506,10 +495,8 @@ int _mem_free(void *fragment) {
     //Find the previous fragment
     _memory_fragment *prev_frag = nullptr;
     _memory_fragment *frag_itr = (_memory_fragment*) ((char*) itr + sizeof(_allocation_memory_chunk));
-    size_t chunk_size = itr->size * MEM_BLOCK_SIZE - sizeof(_allocation_memory_chunk);
-    while(chunk_size > 0 && frag_itr != mem_frag) {
+    for(int i = 0; i < itr->fragment_count && frag_itr != mem_frag; i++) {
         prev_frag = frag_itr;
-        chunk_size -= frag_itr->size + sizeof(_memory_fragment);
         frag_itr = (_memory_fragment*) ((char*) frag_itr + frag_itr->size + sizeof(_memory_fragment));
     }
     if(mem_frag != frag_itr) {

@@ -62,7 +62,7 @@ void initPCB(PCB *pcb) {
 }
 
 PCB* createProcess() {
-    InternalMemoryChunk *processChunk = (InternalMemoryChunk*) _allocate_chunk((DEFAULT_STACK_SIZE + sizeof(PCB) + (15 - sizeof(PCB) % 16) + sizeof(InternalMemoryChunk) + MEM_BLOCK_SIZE - 1) / MEM_BLOCK_SIZE);
+    _internal_memory_chunk *processChunk = (_internal_memory_chunk*) _allocate_chunk((DEFAULT_STACK_SIZE + sizeof(PCB) + (15 - sizeof(PCB) % 16) + sizeof(_internal_memory_chunk) + MEM_BLOCK_SIZE - 1) / MEM_BLOCK_SIZE);
     if(!processChunk) return nullptr;
     PCB* newProcess = (PCB*) ((char*)processChunk + processChunk->size * MEM_BLOCK_SIZE - sizeof(PCB));
     initPCB(newProcess);
@@ -72,21 +72,21 @@ PCB* createProcess() {
 }
 
 PCB* createProcessWithoutStack() {
-    auto* processChunk = (InternalMemoryChunk*) _allocate_chunk((sizeof(PCB) + sizeof(InternalMemoryChunk) + MEM_BLOCK_SIZE - 1) / MEM_BLOCK_SIZE);
+    auto* processChunk = (_internal_memory_chunk*) _allocate_chunk((sizeof(PCB) + sizeof(_internal_memory_chunk) + MEM_BLOCK_SIZE - 1) / MEM_BLOCK_SIZE);
     if(!processChunk) return nullptr;
-    PCB* pcb = (PCB*) ((char*) processChunk + sizeof(InternalMemoryChunk));
+    PCB* pcb = (PCB*) ((char*) processChunk + sizeof(_internal_memory_chunk));
     pcb->PCBMemoryChunk = processChunk;
     initPCB(pcb);
     return pcb;
 }
 
 void* initMemoryHeader(PCB* process) {
-    void* memoryHeader = _allocate_chunk(sizeof(InternalMemoryChunk) + sizeof(MemoryHeader));
+    void* memoryHeader = _allocate_chunk(sizeof(_internal_memory_chunk) + sizeof(MemoryHeader));
     if(!memoryHeader) {
-        _free_chunk((InternalMemoryChunk*) process->PCBMemoryChunk);
+        _free_chunk((_internal_memory_chunk*) process->PCBMemoryChunk);
         return nullptr;
     }
-    process->memoryHeader = (MemoryHeader*) ((char*) memoryHeader + sizeof(InternalMemoryChunk));
+    process->memoryHeader = (MemoryHeader*) ((char*) memoryHeader + sizeof(_internal_memory_chunk));
     process->memoryHeader->memory = nullptr;
     process->memoryHeader->referenceCount = 1;
     return memoryHeader;
@@ -106,7 +106,7 @@ int killProcess(PCB* pcb) {
     if(!pcb) return -1;
     if(!pcb->PCBMemoryChunk) return -2;
     if(runningProcess != pcb) activeProcesses.remove(pcb);
-    return _free_chunk((InternalMemoryChunk*) pcb->PCBMemoryChunk);
+    return _free_chunk((_internal_memory_chunk*) pcb->PCBMemoryChunk);
 }
 
 void _init_kernel_process() {
