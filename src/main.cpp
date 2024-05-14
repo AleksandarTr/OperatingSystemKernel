@@ -5,20 +5,17 @@
 #include "../h/c_api.h"
 
 struct Arg {
-    int num;
-    sem_t sem;
-    volatile int done;
+    volatile int *num;
+    sem_t in;
+    sem_t out;
 };
 
 void adder(void* arg){
     auto par = (Arg*) arg;
-    while(par->num < 100) {
-        sem_wait(par->sem);
-        for(long long i = 0; i < 100000000; i++);
-        if(par->num < 100) par->num++;
-        sem_signal(par->sem);
-    }
-    par->done++;
+    sem_wait(par->in);
+    for(long long i = 0; i < 100000000; i++);
+    (*par->num)++;
+    sem_signal(par->out);
 }
 
 void userMain() {
@@ -31,18 +28,23 @@ void userMain() {
     int *c = (int*) mem_alloc(3 * MEM_BLOCK_SIZE);
     c[3] = 5;
 
-    sem_t mutex;
-    sem_open(&mutex, 1);
-    Arg par;
-    par.num = 0;
-    par.done = 0;
-    par.sem = mutex;
-    for(int i = 0; i < 5; i++) {
+    Arg par[11];
+    volatile int num = 0;
+    if(sem_open(&par[0].in, 1))
+        thread_exit();
+    par[10].out = nullptr;
+    for(int i = 1; i <= 10; i++) {
+        if(sem_open(&par[i-1].out, 0))
+            thread_exit();
+        par[i].in = par[i-1].out;
+        par[i-1].num = &num;
+
         thread_t handle;
-        thread_create(&handle, adder, &par);
+        thread_create(&handle, adder, &par[i-1]);
     }
 
-    while(par.done < 5) thread_dispatch();
+    sem_wait(par[10].in);
+    for(int i = 0; i < 10; i++) sem_close(par[i].in);
 
     mem_free(a);
     mem_free(c);

@@ -151,8 +151,8 @@ PCB *ProcessQueue::get() {
     if(!head) rear = nullptr;
     else head->prev = nullptr;
 
-    PCB* result = oldNode->pcb;
-    if(kernelFree(oldNode)) _turn_off(); //Fatal error: Cannot deallocate kernel memory;
+    PCB* result = oldNode ? oldNode->pcb : nullptr;
+    if(oldNode && kernelFree(oldNode)) _turn_off(); //Fatal error: Cannot deallocate kernel memory;
     return result;
 }
 
