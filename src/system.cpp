@@ -13,7 +13,7 @@ const uint8 HARDWARE_INTERRUPT_BIT = 9;
 const uint8 PSW_I = 5;
 const uint8 MODE = 8;
 
-inline void handleSysCall(void *syscall, void* arg0, void* arg1, void* arg2, void* arg3) {
+inline void _handle_syscall(void *syscall, void* arg0, void* arg1, void* arg2, void* arg3) {
     _running_process->context.pc += 4;
 
     switch ((uint64) syscall) {
@@ -56,7 +56,7 @@ inline void handleSysCall(void *syscall, void* arg0, void* arg1, void* arg2, voi
     }
 }
 
-inline void handleTimer() {
+inline void _handle_timer() {
     _running_process->passed_time++;
     if(_running_process->passed_time >= _running_process->time_slice) {
         _active_processes.put(_running_process);
@@ -65,32 +65,32 @@ inline void handleTimer() {
     }
 }
 
-inline void handleExternalInterrupt(uint64 cause) {
+inline void _handle_external_interrupt(uint64 cause) {
     const uint64 TIMER = 1;
     const uint64 HARDWARE_INTERRUPT = 9;
 
-    uint64 interruptMemory;
-    asm volatile("csrr %0, sip" : "=r" (interruptMemory));
+    uint64 interrupt_memory;
+    asm volatile("csrr %0, sip" : "=r" (interrupt_memory));
 
     cause &= (uint64) -1 >> 1;
     switch (cause) {
         case TIMER:
-            handleTimer();
-            interruptMemory &= ~(1ull << SOFTWARE_INTERRUPT_BIT);
+            _handle_timer();
+            interrupt_memory &= ~(1ull << SOFTWARE_INTERRUPT_BIT);
             break;
         case HARDWARE_INTERRUPT: {
-            int deviceID = plic_claim();
+            int device_id = plic_claim();
             //TODO: Handle device input
-            plic_complete(deviceID);
-            interruptMemory &= ~(1ull << HARDWARE_INTERRUPT_BIT);
+            plic_complete(device_id);
+            interrupt_memory &= ~(1ull << HARDWARE_INTERRUPT_BIT);
             break;
         }
     }
 
-    asm volatile("csrw sip, %0" :: "r" (interruptMemory));
+    asm volatile("csrw sip, %0" :: "r" (interrupt_memory));
 }
 
-inline void handleInternalInterrupt(void *syscall, void* arg0, void* arg1, void* arg2, void* arg3, uint64 cause) {
+inline void _handle_internal_interrupt(void *syscall, void* arg0, void* arg1, void* arg2, void* arg3, uint64 cause) {
     const uint64 ILLEGAL_INSTRUCTION = 2;
     const uint64 READ_ACCESS_VIOLATION = 5;
     const uint64 WRITE_ACCESS_VIOLATION = 7;
@@ -106,22 +106,22 @@ inline void handleInternalInterrupt(void *syscall, void* arg0, void* arg1, void*
             break;
         case USER_SYSCALL:
         case PRIVILEGED_SYSCALL:
-            handleSysCall(syscall, arg0, arg1, arg2, arg3);
+            _handle_syscall(syscall, arg0, arg1, arg2, arg3);
             break;
     }
 
-    uint64 interruptMemory;
-    asm volatile("csrr %0, sip" : "=r" (interruptMemory));
-    interruptMemory &= ~(1ull << SOFTWARE_INTERRUPT_BIT);
-    asm volatile("csrw sip, %0" :: "r" (interruptMemory));
+    uint64 interrupt_memory;
+    asm volatile("csrr %0, sip" : "=r" (interrupt_memory));
+    interrupt_memory &= ~(1ull << SOFTWARE_INTERRUPT_BIT);
+    asm volatile("csrw sip, %0" :: "r" (interrupt_memory));
 }
 
-extern "C" void handleInterrupt(void *syscall, void* arg0, void* arg1, void* arg2, void* arg3) {
+extern "C" void _handle_interrupt(void *syscall, void* arg0, void* arg1, void* arg2, void* arg3) {
     uint64 cause;
     asm volatile("csrr %0, scause" : "=r" (cause));
     
-    if(cause >> 63) handleExternalInterrupt(cause);
-    else handleInternalInterrupt(syscall, arg0, arg1, arg2, arg3, cause);
+    if(cause >> 63) _handle_external_interrupt(cause);
+    else _handle_internal_interrupt(syscall, arg0, arg1, arg2, arg3, cause);
 
     uint64 sstatus;
     asm volatile("csrr %0, sstatus" : "=r" (sstatus));
@@ -136,11 +136,11 @@ extern "C" void handleInterrupt(void *syscall, void* arg0, void* arg1, void* arg
     asm volatile("csrw sstatus, %0" :: "r" (sstatus));
 }
 
-extern "C" void interruptContextChange();
+extern "C" void _interrupt_context_change();
 
 void _init_interrupts() {
-    const uint8 modeBits = 2;
-    uint64 stvecVal = (uint64) &interruptContextChange;
-    stvecVal &= ((uint32) -1 << modeBits);
+    const uint8 mode_bits = 2;
+    uint64 stvecVal = (uint64) &_interrupt_context_change;
+    stvecVal &= ((uint32) -1 << mode_bits);
     asm volatile("csrw stvec, %0" : : "r" (stvecVal));
 }

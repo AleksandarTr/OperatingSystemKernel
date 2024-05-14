@@ -1,5 +1,5 @@
 .global _turn_off
-.global interruptContextChange
+.global _interrupt_context_change
 
 _turn_off:
     li x1, 0x5555
@@ -8,7 +8,7 @@ _turn_off:
     ret
 
 .align 4
-interruptContextChange:
+_interrupt_context_change:
     sd x1, -8(sp)
     ld x1, _running_process
 
@@ -25,7 +25,7 @@ interruptContextChange:
     ld x3, 16(x1)
     ld x1, 0(x1)
 
-    call handleInterrupt
+    call _handle_interrupt
 
     ld x1, _running_process
     ld x3, 31 * 8 (x1)

@@ -20,20 +20,20 @@ int _sem_open (sem_t* handle, unsigned init) {
 }
 
 int sem_open(sem_t* handle, unsigned init) {
-    register int exitCode asm("a0");
+    register int exit_code asm("a0");
     asm volatile("mv a2, a1\n"
                  "mv a1, a0\n"
                  "mv a0, %0\n"
                  "ecall" :: "r" (SEM_OPEN));
-    return exitCode;
+    return exit_code;
 }
 
 int _sem_close (sem_t handle) {
-    _process_queue blockedCopy = handle->blocked;
+    _process_queue blocked_copy = handle->blocked;
     int result = _mem_free(handle);
     if(result) return result;
 
-    while(_process_control_block* blockedProcess = blockedCopy.get()) {
+    while(_process_control_block* blockedProcess = blocked_copy.get()) {
         _active_processes.put(blockedProcess);
         blockedProcess->context.a0 = SEM_DEAD;
     }
@@ -42,11 +42,11 @@ int _sem_close (sem_t handle) {
 }
 
 int sem_close (sem_t) {
-    register int exitCode asm("a0");
+    register int exit_code asm("a0");
     asm volatile("mv a1, a0\n"
                  "mv a0, %0\n"
                  "ecall" :: "r" (SEM_CLOSE));
-    return exitCode;
+    return exit_code;
 }
 
 inline void blockProcess(sem_t handle) {
@@ -64,28 +64,28 @@ void _sem_wait (sem_t handle) {
 }
 
 int sem_wait(sem_t) {
-    register int exitCode asm("a0");
+    register int exit_code asm("a0");
     asm volatile("mv a1, a0\n"
                  "mv a0, %0\n"
                  "ecall" :: "r" (SEM_WAIT));
-    return exitCode;
+    return exit_code;
 }
 
 int _sem_signal(sem_t handle) {
     if(handle->blocked.empty()) handle->value++;
     else {
-        _process_control_block* unblockedProcess = handle->blocked.get();
-        _active_processes.put(unblockedProcess);
+        _process_control_block* unblocked_process = handle->blocked.get();
+        _active_processes.put(unblocked_process);
     }
     return 0;
 }
 
 int sem_signal(sem_t) {
-    register int exitCode asm("a0");
+    register int exit_code asm("a0");
     asm volatile("mv a1, a0\n"
                  "mv a0, %0\n"
                  "ecall" :: "r" (SEM_SIGNAL));
-    return exitCode;
+    return exit_code;
 }
 
 int _sem_timedwait(sem_t handle, time_t timeout) {
