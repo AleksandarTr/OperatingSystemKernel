@@ -4,208 +4,47 @@
 #include "../h/system.h"
 #include "../h/thread.h"
 
-_free_memory_chunk* _mem_root = nullptr;
-_free_memory_chunk* _last_chunk = nullptr;
+_free_memory_chunk* _mem_head = nullptr;
 
 void _init_memory() {
     size_t start = ((size_t) HEAP_START_ADDR + MEM_BLOCK_SIZE - 1) / MEM_BLOCK_SIZE; // Get address of the start of the heap aligned to MEM_BLOCK_SIZE
     size_t end = (size_t) HEAP_END_ADDR / MEM_BLOCK_SIZE; // Get address of the end of the heap aligned to MEM_BLOCK_SIZE
 
     // Initialize _free_memory_chunk structure at the start of the heap and set its size to the size of the whole heap
-    _mem_root = (_free_memory_chunk*) (start * MEM_BLOCK_SIZE);
-    _mem_root->_init_chunk(end - start);
-    _last_chunk = _mem_root;
-}
-
-// Swap parent and child in memory heap; order of arguments is important
-void _heap_swap(_free_memory_chunk* child, _free_memory_chunk* parent) {
-    _free_memory_chunk *t1 = child->left, *t2 = child->right;
-    if(parent->left == child) {
-        if(parent->right) parent->right->parent = child;
-        child->left = parent;
-    }
-    else child->left = parent->left;
-
-    if(parent->right == child) {
-        child->right = parent;
-        if(parent->left) parent->left->parent = child;
-    }
-    else child->right = parent->right;
-
-    child->parent = parent->parent;
-    parent->left = t1;
-    parent->right = t2;
-
-    if(parent->parent) {
-        if(parent->parent->left == parent) parent->parent->left = child;
-        else parent->parent->right = child;
-    }
-    parent->parent = child;
-}
-
-// Swap any two nodes in free memory heap; the order of arguments is not important
-void _long_heap_swap(_free_memory_chunk* node1, _free_memory_chunk* node2) {
-    if(node1->parent == node2) {
-        _heap_swap(node1, node2);
-        return;
-    }
-    else if(node2->parent == node1) {
-        _heap_swap(node2, node1);
-        return;
-    }
-
-    _free_memory_chunk *l = node1->left, *r = node1->right, *p = node1->parent;
-    if(node1->left) node1->left->parent = node2;
-    node1->left = node2->left;
-
-    if(node1->right) node1->right->parent = node2;
-    node1->right = node2->right;
-
-    if(node1->parent) {
-        if(node1->parent->left == node1) node1->parent->left = node2;
-        else node1->parent->right = node2;
-    }
-    node1->parent = node2->parent;
-
-    if(node2->left) node2->left->parent = node1;
-    node2->left = l;
-
-    if(node2->right) node2->right->parent = node1;
-    node2->right = r;
-
-    if(node2->parent) {
-        if(node2->parent->left == node2) node2->parent->left = node1;
-        else node2->parent->right = node1;
-    }
-    node2->parent = p;
+    _mem_head = (_free_memory_chunk*) (start * MEM_BLOCK_SIZE);
+    _mem_head->_init_chunk(end - start);
 }
 
 // Remove the root of the free memory heap
 void _remove_chunk() {
-    if(!_mem_root) return; // root of the heap doesn't exist
-    //Special case: Root doesn't have children, remove it and set all pointers to the heap to null
-    if(!_mem_root->left && !_mem_root->right) {
-        _mem_root = nullptr;
-        _last_chunk = nullptr;
-        return;
-    }
-
-    //Find second to last node, aka the most right node in the deepest level of the heap if the last node were not in the tree
-    _free_memory_chunk* itr = _last_chunk;
-    while(itr->parent && itr->parent->left == itr) itr = itr->parent;
-    if(itr != _mem_root) itr = itr->parent->left;
-    while(itr->right) itr = itr->right;
-
-    //Swap places between last node and root and then remove all pointers to root from the heap
-    _long_heap_swap(_last_chunk, _mem_root);
-    if(_mem_root->parent->left == _mem_root) _mem_root->parent->left = nullptr;
-    else _mem_root->parent->right = nullptr;
-
-    //If any of the _last_chunk's children are bigger than it, the bigger one becomes the new Root, otherwise the _last_chunk becomes the new root node
-    //If the children and bigger and of equal size, than the left child becomes the new root
-    _free_memory_chunk* new_root = _last_chunk;
-    if(_last_chunk->right && _last_chunk->left->size < _last_chunk->right->size && _last_chunk->right->size > _last_chunk->size) new_root = _last_chunk->right;
-    else if(_last_chunk->left && _last_chunk->left->size > _last_chunk->size) new_root = _last_chunk->left;
-
-    //Push new root down the heap until the heap condition is met
-    while((_last_chunk->left && _last_chunk->size < _last_chunk->left->size) || (_last_chunk->right && _last_chunk->size < _last_chunk->right->size)) {
-        if(_last_chunk->right && _last_chunk->left->size < _last_chunk->right->size) _heap_swap(_last_chunk->right, _last_chunk);
-        else _heap_swap(_last_chunk->left, _last_chunk);
-    }
-
-    //If the second to last node hasn't been moved and if it wasn't the previous root, which was just removed, set it as the last node
-    //If the second to last mode has been moved, it means last node moved it and is its child now, so stays as the last node
-    //If the second to last node was the root, it means that the last node is now in the place of the second to last node, so nothing needs to be changed
-    if(!itr->left && !itr->right && itr != _mem_root) _last_chunk = itr;
-    _mem_root = new_root;
+    if(!_mem_head) return; // root of the heap doesn't exist
+    _mem_head = _mem_head->next;
+    if(_mem_head) _mem_head->prev = nullptr;
 }
 
 // Removed specified mem_chunk from heap
 void _remove_chunk(_free_memory_chunk* mem_chunk) {
     if(!mem_chunk) return; // Invalid argument
-    if(mem_chunk == _mem_root) {
-        _remove_chunk();
-        return;
-    }
 
-    //Find the second to last node in the free memory heap
-    _free_memory_chunk* itr = _last_chunk;
-    while(itr->parent && itr->parent->left == itr) itr = itr->parent;
-    if(itr != _mem_root) itr = itr->parent->left;
-    while(itr->right) itr = itr->right;
-
-    //If the last node is the specified chunk, the pointer to the last node is just removed
-    if(_last_chunk == mem_chunk) {
-        if(_last_chunk->parent->left == _last_chunk) _last_chunk->parent->left = nullptr;
-        else _last_chunk->parent->right = nullptr;
-        _last_chunk = itr;
-        return;
-    }
-
-    //Swap specified chunk and last chunk and remove any pointers to the specified chunk in the heap
-    _long_heap_swap(_last_chunk, mem_chunk);
-    if(mem_chunk->parent->left == mem_chunk) mem_chunk->parent->left = nullptr;
-    else mem_chunk->parent->right = nullptr;
-
-    //Last chunk could now be anywhere in the heap
-    //First the chunk is moved down until it satisfies the heap condition
-    while((_last_chunk->left && _last_chunk->size < _last_chunk->left->size) || (_last_chunk->right && _last_chunk->size < _last_chunk->right->size)) {
-        if(_last_chunk->right && (!_last_chunk->left || _last_chunk->left->size < _last_chunk->right->size)) _heap_swap(_last_chunk->right, _last_chunk);
-        else _heap_swap(_last_chunk->left, _last_chunk);
-    }
-    //Second the chunk is moved up until it satisfied the heap condition
-    //Only one of these operations will actually happen (or none if the chunk is in the appropriate position)
-    while(_last_chunk->parent && _last_chunk->parent->size < _last_chunk->size) _heap_swap(_last_chunk, _last_chunk->parent);
-
-    //If the last chunk has been moved to the position of the root, it becomes the new root
-    if(!_last_chunk->parent) _mem_root = _last_chunk;
-    //If the second to last node hasn't been moved and if it wasn't the previous root, which was just removed, set it as the last node
-    //If the second to last mode has been moved, it means last node moved it and is its child now, so stays as the last node
-    //If the second to last node was the root, it means that the last node is now in the place of the second to last node, so nothing needs to be changed
-    if(!itr->left && !itr->right && itr != mem_chunk) _last_chunk = itr;
+    if(mem_chunk->prev) mem_chunk->prev->next = mem_chunk->next;
+    else _mem_head = mem_chunk->next;
+    if(mem_chunk->next) mem_chunk->next->prev = mem_chunk->prev;
 }
 
 //Link the specified chunk into the free memory heap
 void _add_chunk(_free_memory_chunk* mem_chunk) {
     if(!mem_chunk) return; //Invalid argument
 
-    //If the heap doesn't exist, the mem_chunk becomes the whole heap
-    if(!_mem_root) {
-        _mem_root = mem_chunk;
-        _last_chunk = mem_chunk;
-        mem_chunk->_init_chunk(mem_chunk->size);
-        return;
-    }
+    _free_memory_chunk *prev = nullptr;
+    _free_memory_chunk *next = _mem_head;
+    while(next && next->size > mem_chunk->size) prev = next, next = next->next;
 
-    //Find the parent of the node, whose child will be the specified node
-    _free_memory_chunk* new_last_chunk;
-    if(_last_chunk->parent && _last_chunk->parent->left == _last_chunk) {
-        //If the last node is the left child of its parent, the new node will be the last node's right sibling
-        _last_chunk->parent->right = mem_chunk;
-        new_last_chunk = _last_chunk->parent;
-        mem_chunk->_init_chunk(mem_chunk->size, nullptr, nullptr, _last_chunk->parent);
-    }
-    else {
-        //Otherwise, we have to find the left most node in the second-deepest level of the heap
-        _free_memory_chunk *itr = _last_chunk;
-        while (itr->parent && itr->parent->right == itr) itr = itr->parent;
-        if (itr->parent) itr = itr->parent->right;
-        while (itr->left) itr = itr->left;
+    if(prev) prev->next = mem_chunk;
+    else _mem_head = mem_chunk;
+    if(next) next->prev = mem_chunk;
 
-        //The new chunk then becomes the found node's left child
-        itr->left = mem_chunk;
-        new_last_chunk = itr;
-        mem_chunk->_init_chunk(mem_chunk->size, nullptr, nullptr, itr);
-    }
-
-    //Now the new node is moved up the heap, until the heap condition is met
-    while(mem_chunk->parent && mem_chunk->parent->size < mem_chunk->size) _heap_swap(mem_chunk, mem_chunk->parent);
-    //If mem_chunk doesn't have children, it means that it wasn't moved and is the new last node
-    if(!mem_chunk->left && !mem_chunk->right) _last_chunk = mem_chunk;
-    //Otherwise mem_chunk and its initial parent swapped places and the initial parent is the new last node
-    else _last_chunk = new_last_chunk;
-    //If the new chunk reached the top it becomes the new root
-    if(!mem_chunk->parent) _mem_root = mem_chunk;
+    mem_chunk->next = next;
+    mem_chunk->prev = prev;
 }
 
 inline void _update_next_chunk(_free_memory_chunk* mem_chunk, void* value) {
@@ -218,7 +57,7 @@ inline void _update_next_chunk(_free_memory_chunk* mem_chunk, void* value) {
 void* _allocate_chunk(size_t size) {
     //Only the kernel can execute this function
     //if(size == 0 || !isPrivileged()) return nullptr;
-    _free_memory_chunk* allocated_chunk = _mem_root;
+    _free_memory_chunk* allocated_chunk = _mem_head;
     if(!allocated_chunk || allocated_chunk->size < size) return nullptr;
     if(!allocated_chunk->free_flag) {
         _turn_off();
@@ -254,6 +93,8 @@ void _try_chunk_merge(_free_memory_chunk* mem_chunk) {
     //If it's free, it's removed from the heap and its size is added to the provided chunk
     mem_chunk->size += next_chunk->size;
     _remove_chunk(next_chunk);
+    _remove_chunk(mem_chunk);
+    _add_chunk(mem_chunk);
 }
 
 int _free_chunk(_internal_memory_chunk* mem_chunk) {
@@ -317,7 +158,7 @@ inline void _find_largest_fragment(_allocation_memory_chunk* mem_chunk) {
     //Find the largest free fragment in the given chunk
     mem_chunk->largest_free_fragment = 0;
     _memory_fragment *frag_itr = (_memory_fragment*)((char*) mem_chunk + sizeof(_allocation_memory_chunk));
-    for(int i = 0; i < mem_chunk->fragment_count; i++){
+    for(int i = 0; i <= mem_chunk->fragment_count; i++){
         if(frag_itr->free_flag && mem_chunk->largest_free_fragment < frag_itr->size) mem_chunk->largest_free_fragment = frag_itr->size;
         frag_itr = (_memory_fragment*)((char*) frag_itr + frag_itr->size + sizeof(_memory_fragment));
     }
@@ -336,7 +177,7 @@ bool _try_expanding_chunk(_allocation_memory_chunk* mem_chunk, size_t size) {
         _add_chunk(new_chunk);
         _update_next_chunk(new_chunk, new_chunk);
     }
-    else _update_next_chunk(_mem_root, nullptr);
+    else _update_next_chunk(_mem_head, nullptr);
 
     mem_chunk->size += blockSize;
     return true;
@@ -354,7 +195,7 @@ void* _mem_alloc_(size_t size) {
         }
         res = (_memory_fragment*)((char*) itr + sizeof(_allocation_memory_chunk));
 
-        for(int i = 0; i < itr->fragment_count; i++) {
+        for(int i = 0; i <= itr->fragment_count; i++) {
             if(((size_t) res + sizeof(_memory_fragment)) % MEM_BLOCK_SIZE == 0 && res->size >= size * MEM_BLOCK_SIZE) {
                 _allocate_fragment(itr, res, size * MEM_BLOCK_SIZE);
                 return (char*) res + sizeof(_memory_fragment);
@@ -437,7 +278,7 @@ void *_mem_alloc(size_t size) {
 
     //Find the fragment which can hold the requested size
     _memory_fragment *frag_itr = (_memory_fragment*)((char*) itr + sizeof(_allocation_memory_chunk));
-    for(int i = 0; i < itr->fragment_count; i++) {
+    for(int i = 0; i <= itr->fragment_count; i++) {
         if(frag_itr->free_flag && frag_itr->size >= size) {
             //The fragment is found, allocated and returned
             size_t frag_size = frag_itr->size;
@@ -448,7 +289,6 @@ void *_mem_alloc(size_t size) {
         frag_itr = (_memory_fragment*)((char*) frag_itr + frag_itr->size + sizeof(_memory_fragment));
     }
 
-    _thread_exit();
     return nullptr;
 }
 
@@ -457,10 +297,12 @@ inline void _try_fragment_merge(_memory_fragment* mem_frag, _allocation_memory_c
     _memory_fragment* next_frag = (_memory_fragment*) ((char*) mem_frag + mem_frag->size + sizeof(_memory_fragment));
     if((char*) next_frag >= (char*) mem_chunk + mem_chunk->size * MEM_BLOCK_SIZE) return;
     //If the next fragment is free, add it's size to the current fragment's
-    if(next_frag->free_flag) mem_frag->size += next_frag->size + sizeof(_memory_fragment);
+    if(next_frag->free_flag) {
+        mem_frag->size += next_frag->size + sizeof(_memory_fragment);
+        mem_chunk->fragment_count--;
+    }
     //Update largest_free_fragment if necessary
     if(mem_chunk->largest_free_fragment < mem_frag->size) mem_chunk->largest_free_fragment = mem_frag->size;
-    mem_chunk->fragment_count--;
 }
 
 int _mem_free(void *fragment) {

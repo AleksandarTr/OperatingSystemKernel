@@ -22,16 +22,14 @@ struct _free_memory_chunk { // Part of the memory space made up of a whole numbe
     size_t free_flag : 1; // 1 if free, otherwise 0
     size_t size : (sizeof(size_t) * 8 - 1); // size of the memory chunk in memory blocks
     // Free memory chunks are organized in a binary heap, and the following are pointers to their relatives:
-    _free_memory_chunk* left;
-    _free_memory_chunk* right;
-    _free_memory_chunk* parent;
+    _free_memory_chunk* prev;
+    _free_memory_chunk* next;
 
-    inline void _init_chunk(size_t sz, _free_memory_chunk *lft = nullptr, _free_memory_chunk *rgt = nullptr, _free_memory_chunk *par = nullptr) {
+    inline void _init_chunk(size_t sz, _free_memory_chunk *prv = nullptr, _free_memory_chunk *nxt = nullptr) {
         free_flag = 1;
         size = sz;
-        left = lft;
-        right = rgt;
-        parent = par;
+        prev = prv;
+        next = nxt;
     }
 };
 
@@ -45,8 +43,7 @@ struct _allocation_memory_chunk final : public _internal_memory_chunk { // Same 
     size_t largest_free_fragment : (sizeof(size_t) * 8 - MAX_FRAGMENT_COUNT_BITS); // Largest free fragment in the memory chunk
 };
 
-extern _free_memory_chunk* _mem_root; // Root the free memory heap
-extern _free_memory_chunk* _last_chunk; // The chunk most to the right at the deepest level of the free memory heap
+extern _free_memory_chunk* _mem_head; // head the free memory linked list
 
 void _init_memory();
 
