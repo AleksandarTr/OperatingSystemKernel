@@ -57,7 +57,7 @@ void main() {
     _init_interrupts();
     _init_kernel_process();
 
-    createHeavyProcess(userMain);
-    while(!activeProcesses.empty()) thread_dispatch();
+    _create_heavy_process(userMain);
+    while(!_active_processes.empty()) thread_dispatch();
     _turn_off();
 }

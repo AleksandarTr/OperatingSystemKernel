@@ -6,7 +6,7 @@
 
 struct _sem {
     unsigned value;
-    ProcessQueue blocked;
+    _process_queue blocked;
 };
 
 int _sem_open (sem_t* handle, unsigned init) {
@@ -29,12 +29,12 @@ int sem_open(sem_t* handle, unsigned init) {
 }
 
 int _sem_close (sem_t handle) {
-    ProcessQueue blockedCopy = handle->blocked;
+    _process_queue blockedCopy = handle->blocked;
     int result = _mem_free(handle);
     if(result) return result;
 
-    while(PCB* blockedProcess = blockedCopy.get()) {
-        activeProcesses.put(blockedProcess);
+    while(_process_control_block* blockedProcess = blockedCopy.get()) {
+        _active_processes.put(blockedProcess);
         blockedProcess->context.a0 = SEM_DEAD;
     }
 
@@ -50,15 +50,15 @@ int sem_close (sem_t) {
 }
 
 inline void blockProcess(sem_t handle) {
-    handle->blocked.put(runningProcess);
-    runningProcess = activeProcesses.get();
-    runningProcess->passedTime = 0;
+    handle->blocked.put(_running_process);
+    _running_process = _active_processes.get();
+    _running_process->passed_time = 0;
 }
 
 void _sem_wait (sem_t handle) {
     if(handle->value > 0) {
         handle->value--;
-        runningProcess->context.a0 = 0;
+        _running_process->context.a0 = 0;
     }
     else blockProcess(handle);
 }
@@ -74,8 +74,8 @@ int sem_wait(sem_t) {
 int _sem_signal(sem_t handle) {
     if(handle->blocked.empty()) handle->value++;
     else {
-        PCB* unblockedProcess = handle->blocked.get();
-        activeProcesses.put(unblockedProcess);
+        _process_control_block* unblockedProcess = handle->blocked.get();
+        _active_processes.put(unblockedProcess);
     }
     return 0;
 }
@@ -95,9 +95,9 @@ int _sem_timedwait(sem_t handle, time_t timeout) {
         return 0;
     }
 
-    runningProcess->blockedQueue = &handle->blocked;
-    runningProcess->waitTime = timeout;
-    waitingProcesses.put(runningProcess);
-    handle->blocked.put(runningProcess);
+    _running_process->blocked_queue = &handle->blocked;
+    _running_process->wait_time = timeout;
+    _waiting_processes.put(_running_process);
+    handle->blocked.put(_running_process);
     return 0;
 }

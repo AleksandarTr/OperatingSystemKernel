@@ -10,8 +10,8 @@ extern "C" {
 struct _sem;
 typedef _sem* sem_t;
 
-struct PCB;
-typedef PCB* thread_t;
+struct _process_control_block;
+typedef _process_control_block* thread_t;
 
 void *mem_alloc(size_t size);
 

@@ -15,28 +15,28 @@ int thread_create (thread_t* handle, void(*start_routine)(void*),void* arg) {
 
 int _thread_create (thread_t* handle, void(*start_routine)(void*),void* arg) {
     if(!handle) return -1;
-    *handle = createProcess();
+    *handle = _create_process();
     if(!*handle) return -2;
     (*handle)->context.pc = (uint64) start_routine;
     (*handle)->context.a0 = (uint64) arg;
     (*handle)->context.ra = (uint64) &thread_exit;
-    (*handle)->memoryHeader = runningProcess->memoryHeader;
-    runningProcess->memoryHeader->referenceCount++;
-    activeProcesses.put(*handle);
+    (*handle)->memory_header = _running_process->memory_header;
+    _running_process->memory_header->ref_count++;
+    _active_processes.put(*handle);
     return 0;
 }
 
 int _thread_create_ (thread_t* handle, void(*start_routine)(void*), void* arg, void* stack_space) {
     if(!handle) return -1;
-    *handle = createProcessWithoutStack();
+    *handle = _create_process_without_stack();
     if(!*handle) return -2;
     (*handle)->context.sp = (uint64) stack_space;
     (*handle)->context.pc = (uint64) start_routine;
     (*handle)->context.ra = (uint64) &thread_exit;
     (*handle)->context.a0 = (uint64) arg;
-    (*handle)->memoryHeader = runningProcess->memoryHeader;
-    runningProcess->memoryHeader->referenceCount++;
-    activeProcesses.put(*handle);
+    (*handle)->memory_header = _running_process->memory_header;
+    _running_process->memory_header->ref_count++;
+    _active_processes.put(*handle);
     return 0;
 }
 
@@ -46,9 +46,9 @@ void thread_dispatch() {
 }
 
 void _thread_dispatch() {
-    activeProcesses.put(runningProcess);
-    runningProcess = activeProcesses.get();
-    runningProcess->passedTime = 0;
+    _active_processes.put(_running_process);
+    _running_process = _active_processes.get();
+    _running_process->passed_time = 0;
 }
 
 int thread_exit() {
@@ -59,19 +59,19 @@ int thread_exit() {
 }
 
 int _thread_exit() {
-    MemoryHeader *memory = runningProcess->memoryHeader;
-    int result = killProcess(runningProcess);
+    _memory_header *memory = _running_process->memory_header;
+    int result = _kill_process(_running_process);
     if (result) {
-        runningProcess->context.a0 = result;
+        _running_process->context.a0 = result;
         return result;
     }
 
-    if(--memory->referenceCount == 0) {
+    if(--memory->ref_count == 0) {
         _free_chunk_list(memory->memory);
         _free_chunk((_internal_memory_chunk*) ((char*) memory - sizeof(_internal_memory_chunk)));
     }
 
-    runningProcess = activeProcesses.get();
-    runningProcess->passedTime = 0;
+    _running_process = _active_processes.get();
+    _running_process->passed_time = 0;
     return 0;
 }

@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-typedef PCB *thread_t;
+typedef _process_control_block *thread_t;
 
 int _thread_create (thread_t* handle, void(*start_routine)(void*),void* arg);
 

@@ -14,26 +14,26 @@ const uint8 PSW_I = 5;
 const uint8 MODE = 8;
 
 inline void handleSysCall(void *syscall, void* arg0, void* arg1, void* arg2, void* arg3) {
-    runningProcess->context.pc += 4;
+    _running_process->context.pc += 4;
 
     switch ((uint64) syscall) {
         case MEM_ALLOC:
-            runningProcess->context.a0 = (uint64) _mem_alloc_((uint64) arg0);
+            _running_process->context.a0 = (uint64) _mem_alloc_((uint64) arg0);
             break;
         case MEM_FREE:
-            runningProcess->context.a0 = (uint64) _mem_free(arg0);
+            _running_process->context.a0 = (uint64) _mem_free(arg0);
             break;
         case REGULAR_MEM_ALLOC:
-            runningProcess->context.a0 = (uint64) _mem_alloc((uint64) arg0);
+            _running_process->context.a0 = (uint64) _mem_alloc((uint64) arg0);
             break;
         case ALLOC_CHUNK:
-            runningProcess->context.a0 = (uint64) _allocate_chunk((uint64) arg0);
+            _running_process->context.a0 = (uint64) _allocate_chunk((uint64) arg0);
             break;
         case REGULAR_THREAD_CREATE:
-            runningProcess->context.a0 = (uint64) _thread_create((thread_t*) arg0, (void (*)(void*)) arg1, (void*) arg2);
+            _running_process->context.a0 = (uint64) _thread_create((thread_t*) arg0, (void (*)(void*)) arg1, (void*) arg2);
             break;
         case THREAD_CREATE:
-            runningProcess->context.a0 = (uint64) _thread_create_((thread_t*) arg0, (void (*)(void*)) arg1, (void*) arg2, (void*) arg3);
+            _running_process->context.a0 = (uint64) _thread_create_((thread_t*) arg0, (void (*)(void*)) arg1, (void*) arg2, (void*) arg3);
             break;
         case THREAD_EXIT:
             _thread_exit();
@@ -42,26 +42,26 @@ inline void handleSysCall(void *syscall, void* arg0, void* arg1, void* arg2, voi
             _thread_dispatch();
             break;
         case SEM_OPEN:
-            runningProcess->context.a0 = (uint64) _sem_open((sem_t*) arg0, (uint64) arg1);
+            _running_process->context.a0 = (uint64) _sem_open((sem_t*) arg0, (uint64) arg1);
             break;
         case SEM_CLOSE:
-            runningProcess->context.a0 = (uint64) _sem_close((sem_t) arg0);
+            _running_process->context.a0 = (uint64) _sem_close((sem_t) arg0);
             break;
         case SEM_WAIT:
             _sem_wait((sem_t) arg0);
             break;
         case SEM_SIGNAL:
-            runningProcess->context.a0 = (uint64) _sem_signal((sem_t) arg0);
+            _running_process->context.a0 = (uint64) _sem_signal((sem_t) arg0);
             break;
     }
 }
 
 inline void handleTimer() {
-    runningProcess->passedTime++;
-    if(runningProcess->passedTime >= runningProcess->timeSlice) {
-        activeProcesses.put(runningProcess);
-        runningProcess = activeProcesses.get();
-        runningProcess->passedTime = 0;
+    _running_process->passed_time++;
+    if(_running_process->passed_time >= _running_process->time_slice) {
+        _active_processes.put(_running_process);
+        _running_process = _active_processes.get();
+        _running_process->passed_time = 0;
     }
 }
 
@@ -101,7 +101,7 @@ inline void handleInternalInterrupt(void *syscall, void* arg0, void* arg1, void*
         case ILLEGAL_INSTRUCTION:
         case READ_ACCESS_VIOLATION:
         case WRITE_ACCESS_VIOLATION:
-            if(!killProcess(runningProcess)) runningProcess = activeProcesses.get();
+            if(!_kill_process(_running_process)) _running_process = _active_processes.get();
             else _turn_off(); //Fatal error: cannot kill rogue process
             break;
         case USER_SYSCALL:
@@ -125,7 +125,7 @@ extern "C" void handleInterrupt(void *syscall, void* arg0, void* arg1, void* arg
 
     uint64 sstatus;
     asm volatile("csrr %0, sstatus" : "=r" (sstatus));
-    if(runningProcess->mode){
+    if(_running_process->mode){
         sstatus |= 1ull << MODE;
         sstatus &= ~(1ull << PSW_I);
     }

@@ -1,140 +1,135 @@
 #include "../h/process.h"
 #include "../h/memory.h"
 #include "../h/system.h"
-#include "../h/thread.h"
 #include "../h/c_api.h"
 
-ProcessQueue activeProcesses;
-ProcessQueue waitingProcesses;
+_process_queue _active_processes;
+_process_queue _waiting_processes;
 
-PCB *runningProcess = nullptr;
-PCB *kernelProcess = nullptr;
-int nextPid = 0;
+_process_control_block *_running_process = nullptr;
+_process_control_block *_kernel_process = nullptr;
+int _next_pid = 0;
 
-PCB* getRunningProcess() {
-    return runningProcess;
+void _zero_context(_process_control_block* pcb) {
+    pcb->general_context.r1 = 0;
+    pcb->general_context.r2 = 0;
+    pcb->general_context.r3 = 0;
+    pcb->general_context.r4 = 0;
+    pcb->general_context.r5 = 0;
+    pcb->general_context.r6 = 0;
+    pcb->general_context.r7 = 0;
+    pcb->general_context.r8 = 0;
+    pcb->general_context.r9 = 0;
+    pcb->general_context.r10 = 0;
+    pcb->general_context.r11 = 0;
+    pcb->general_context.r12 = 0;
+    pcb->general_context.r13 = 0;
+    pcb->general_context.r14 = 0;
+    pcb->general_context.r15 = 0;
+    pcb->general_context.r16 = 0;
+    pcb->general_context.r17 = 0;
+    pcb->general_context.r18 = 0;
+    pcb->general_context.r19 = 0;
+    pcb->general_context.r20 = 0;
+    pcb->general_context.r21 = 0;
+    pcb->general_context.r22 = 0;
+    pcb->general_context.r23 = 0;
+    pcb->general_context.r24 = 0;
+    pcb->general_context.r25 = 0;
+    pcb->general_context.r26 = 0;
+    pcb->general_context.r27 = 0;
+    pcb->general_context.r28 = 0;
+    pcb->general_context.r29 = 0;
+    pcb->general_context.r30 = 0;
+    pcb->general_context.r31 = 0;
+    pcb->general_context.pc = 0;
 }
 
-void zeroContext(PCB* pcb) {
-    pcb->generalContext.r1 = 0;
-    pcb->generalContext.r2 = 0;
-    pcb->generalContext.r3 = 0;
-    pcb->generalContext.r4 = 0;
-    pcb->generalContext.r5 = 0;
-    pcb->generalContext.r6 = 0;
-    pcb->generalContext.r7 = 0;
-    pcb->generalContext.r8 = 0;
-    pcb->generalContext.r9 = 0;
-    pcb->generalContext.r10 = 0;
-    pcb->generalContext.r11 = 0;
-    pcb->generalContext.r12 = 0;
-    pcb->generalContext.r13 = 0;
-    pcb->generalContext.r14 = 0;
-    pcb->generalContext.r15 = 0;
-    pcb->generalContext.r16 = 0;
-    pcb->generalContext.r17 = 0;
-    pcb->generalContext.r18 = 0;
-    pcb->generalContext.r19 = 0;
-    pcb->generalContext.r20 = 0;
-    pcb->generalContext.r21 = 0;
-    pcb->generalContext.r22 = 0;
-    pcb->generalContext.r23 = 0;
-    pcb->generalContext.r24 = 0;
-    pcb->generalContext.r25 = 0;
-    pcb->generalContext.r26 = 0;
-    pcb->generalContext.r27 = 0;
-    pcb->generalContext.r28 = 0;
-    pcb->generalContext.r29 = 0;
-    pcb->generalContext.r30 = 0;
-    pcb->generalContext.r31 = 0;
-    pcb->generalContext.pc = 0;
-}
-
-void initPCB(PCB *pcb) {
-    pcb->pid = nextPid++;
-    zeroContext(pcb);
+void _init_pcb(_process_control_block *pcb) {
+    pcb->pid = _next_pid++;
+    _zero_context(pcb);
     pcb->context.sp = (uint64) pcb - (uint64) pcb % 16;
-    pcb->memoryHeader = nullptr;
+    pcb->memory_header = nullptr;
     pcb->mode = 0;
-    pcb->timeSlice = DEFAULT_TIME_SLICE;
-    pcb->waitTime = 0;
-    pcb->blockedQueue = nullptr;
+    pcb->time_slice = DEFAULT_TIME_SLICE;
+    pcb->wait_time = 0;
+    pcb->blocked_queue = nullptr;
 }
 
-PCB* createProcess() {
-    _internal_memory_chunk *processChunk = (_internal_memory_chunk*) _allocate_chunk((DEFAULT_STACK_SIZE + sizeof(PCB) + (15 - sizeof(PCB) % 16) + sizeof(_internal_memory_chunk) + MEM_BLOCK_SIZE - 1) / MEM_BLOCK_SIZE);
-    if(!processChunk) return nullptr;
-    PCB* newProcess = (PCB*) ((char*)processChunk + processChunk->size * MEM_BLOCK_SIZE - sizeof(PCB));
-    initPCB(newProcess);
-    newProcess->PCBMemoryChunk = (void*) processChunk;
+_process_control_block* _create_process() {
+    _internal_memory_chunk *process_chunk = (_internal_memory_chunk*) _allocate_chunk((DEFAULT_STACK_SIZE + sizeof(_process_control_block) + (15 - sizeof(_process_control_block) % 16) + sizeof(_internal_memory_chunk) + sizeof(uint64) + MEM_BLOCK_SIZE - 1) / MEM_BLOCK_SIZE);
+    if(!process_chunk) return nullptr;
+    _process_control_block* new_process = (_process_control_block*) ((char*)process_chunk + process_chunk->size * MEM_BLOCK_SIZE - sizeof(_process_control_block));
+    _init_pcb(new_process);
+    new_process->pcb_memory_chunk = (void*) process_chunk;
 
-    return newProcess;
+    return new_process;
 }
 
-PCB* createProcessWithoutStack() {
-    auto* processChunk = (_internal_memory_chunk*) _allocate_chunk((sizeof(PCB) + sizeof(_internal_memory_chunk) + MEM_BLOCK_SIZE - 1) / MEM_BLOCK_SIZE);
-    if(!processChunk) return nullptr;
-    PCB* pcb = (PCB*) ((char*) processChunk + sizeof(_internal_memory_chunk));
-    pcb->PCBMemoryChunk = processChunk;
-    initPCB(pcb);
+_process_control_block* _create_process_without_stack() {
+    auto* process_chunk = (_internal_memory_chunk*) _allocate_chunk((sizeof(_process_control_block) + sizeof(_internal_memory_chunk) + MEM_BLOCK_SIZE - 1) / MEM_BLOCK_SIZE);
+    if(!process_chunk) return nullptr;
+    _process_control_block* pcb = (_process_control_block*) ((char*) process_chunk + sizeof(_internal_memory_chunk));
+    pcb->pcb_memory_chunk = process_chunk;
+    _init_pcb(pcb);
     return pcb;
 }
 
-void* initMemoryHeader(PCB* process) {
-    void* memoryHeader = _allocate_chunk(sizeof(_internal_memory_chunk) + sizeof(MemoryHeader));
-    if(!memoryHeader) {
-        _free_chunk((_internal_memory_chunk*) process->PCBMemoryChunk);
+void* _init_memory_header(_process_control_block* process) {
+    void* memory_header = _allocate_chunk(sizeof(_internal_memory_chunk) + sizeof(_memory_header));
+    if(!memory_header) {
+        _free_chunk((_internal_memory_chunk*) process->pcb_memory_chunk);
         return nullptr;
     }
-    process->memoryHeader = (MemoryHeader*) ((char*) memoryHeader + sizeof(_internal_memory_chunk));
-    process->memoryHeader->memory = nullptr;
-    process->memoryHeader->referenceCount = 1;
-    return memoryHeader;
+    process->memory_header = (_memory_header*) ((char*) memory_header + sizeof(_internal_memory_chunk));
+    process->memory_header->memory = nullptr;
+    process->memory_header->ref_count = 1;
+    return memory_header;
 }
 
-PCB* createHeavyProcess(void (*mainFun)()) {
-    PCB* process = createProcess();
+_process_control_block* _create_heavy_process(void (*mainFun)()) {
+    _process_control_block* process = _create_process();
     if(!process) return nullptr;
     process->context.pc = (uint64) mainFun;
     process->context.ra = (uint64) &thread_exit;
-    if(!initMemoryHeader(process)) return nullptr;
-    activeProcesses.put(process);
+    if(!_init_memory_header(process)) return nullptr;
+    _active_processes.put(process);
     return process;
 }
 
-int killProcess(PCB* pcb) {
+int _kill_process(_process_control_block* pcb) {
     if(!pcb) return -1;
-    if(!pcb->PCBMemoryChunk) return -2;
-    if(runningProcess != pcb) activeProcesses.remove(pcb);
-    return _free_chunk((_internal_memory_chunk*) pcb->PCBMemoryChunk);
+    if(!pcb->pcb_memory_chunk) return -2;
+    if(_running_process != pcb) _active_processes.remove(pcb);
+    return _free_chunk((_internal_memory_chunk*) pcb->pcb_memory_chunk);
 }
 
 void _init_kernel_process() {
-    kernelProcess = createProcessWithoutStack();
-    if(!kernelProcess) _turn_off(); //Fatal error: Cannot allocate space for the kernel
-    if(!initMemoryHeader(kernelProcess)) _turn_off(); //Fatal error: Cannot allocate space for the kernel
-    kernelProcess->timeSlice = -1ll;
-    runningProcess = kernelProcess;
+    _kernel_process = _create_process_without_stack();
+    if(!_kernel_process) _turn_off(); //Fatal error: Cannot allocate space for the kernel
+    if(!_init_memory_header(_kernel_process)) _turn_off(); //Fatal error: Cannot allocate space for the kernel
+    _kernel_process->time_slice = -1ll;
+    _running_process = _kernel_process;
 }
 
-void* kernelAlloc(size_t size) {
-    PCB* temp = runningProcess;
-    runningProcess = kernelProcess;
+void* _kernel_alloc(size_t size) {
+    _process_control_block* temp = _running_process;
+    _running_process = _kernel_process;
     void* result = _mem_alloc(size);
-    runningProcess = temp;
+    _running_process = temp;
     return result;
 }
 
-int kernelFree(void* mem) {
-    PCB* temp = runningProcess;
-    runningProcess = kernelProcess;
-    int exitCode = _mem_free(mem);
-    runningProcess = temp;
-    return exitCode;
+int _kernel_free(void* mem) {
+    _process_control_block* temp = _running_process;
+    _running_process = _kernel_process;
+    int exit_code = _mem_free(mem);
+    _running_process = temp;
+    return exit_code;
 }
 
-void ProcessQueue::put(PCB *val) {
-    auto* node = (PCBNode*) kernelAlloc(sizeof(PCBNode));
+void _process_queue::put(_process_control_block *val) {
+    auto* node = (_pcb_node*) _kernel_alloc(sizeof(_pcb_node));
     if(!node) _turn_off(); //Fatal error: cannot allocate memory for scheduling
     node->pcb = val;
     node->next = nullptr;
@@ -145,19 +140,19 @@ void ProcessQueue::put(PCB *val) {
     rear = node;
 }
 
-PCB *ProcessQueue::get() {
-    PCBNode* oldNode = head;
+_process_control_block *_process_queue::get() {
+    _pcb_node* old_node = head;
     if(head) head = head->next;
     if(!head) rear = nullptr;
     else head->prev = nullptr;
 
-    PCB* result = oldNode ? oldNode->pcb : nullptr;
-    if(oldNode && kernelFree(oldNode)) _turn_off(); //Fatal error: Cannot deallocate kernel memory;
+    _process_control_block* result = old_node ? old_node->pcb : nullptr;
+    if(old_node && _kernel_free(old_node)) _turn_off(); //Fatal error: Cannot deallocate kernel memory;
     return result;
 }
 
-void ProcessQueue::remove(PCB *pcb) {
-    PCBNode *itr = head;
+void _process_queue::remove(_process_control_block *pcb) {
+    _pcb_node *itr = head;
     while(itr && itr->pcb != pcb) itr = itr->next;
     if(!itr) return;
 
@@ -165,9 +160,9 @@ void ProcessQueue::remove(PCB *pcb) {
     else head = itr->next;
     if(itr->next) itr->next->prev = itr->prev;
     else rear = itr->prev;
-    kernelFree(itr);
+    _kernel_free(itr);
 }
 
-bool ProcessQueue::empty() {
+bool _process_queue::empty() {
     return rear == head && head == nullptr;
 }
