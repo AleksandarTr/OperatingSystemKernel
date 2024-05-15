@@ -36,6 +36,10 @@ struct _process_queue {
     bool empty();
 
     _process_control_block* get();
+
+    _process_control_block* get_put(_process_control_block *pcb);
+
+    _process_control_block* transfer(_process_queue* queue);
 };
 
 struct _memory_header {

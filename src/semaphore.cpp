@@ -33,10 +33,8 @@ int _sem_close (sem_t handle) {
     int result = _mem_free(handle);
     if(result) return result;
 
-    while(_process_control_block* blockedProcess = blocked_copy.get()) {
-        _active_processes.put(blockedProcess);
+    while(_process_control_block* blockedProcess = blocked_copy.transfer(&_active_processes))
         blockedProcess->context.a0 = SEM_DEAD;
-    }
 
     return 0;
 }
@@ -73,10 +71,8 @@ int sem_wait(sem_t) {
 
 int _sem_signal(sem_t handle) {
     if(handle->blocked.empty()) handle->value++;
-    else {
-        _process_control_block* unblocked_process = handle->blocked.get();
-        _active_processes.put(unblocked_process);
-    }
+    else handle->blocked.transfer(&_active_processes);
+
     return 0;
 }
 

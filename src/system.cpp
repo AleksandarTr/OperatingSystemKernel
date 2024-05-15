@@ -59,8 +59,7 @@ inline void _handle_syscall(void *syscall, void* arg0, void* arg1, void* arg2, v
 inline void _handle_timer() {
     _running_process->passed_time++;
     if(_running_process->passed_time >= _running_process->time_slice) {
-        _active_processes.put(_running_process);
-        _running_process = _active_processes.get();
+        _running_process = _active_processes.get_put(_running_process);
         _running_process->passed_time = 0;
     }
 }

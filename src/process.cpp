@@ -166,3 +166,39 @@ void _process_queue::remove(_process_control_block *pcb) {
 bool _process_queue::empty() {
     return rear == head && head == nullptr;
 }
+
+_process_control_block *_process_queue::get_put(_process_control_block *pcb) {
+    _pcb_node* old_node = head;
+    if(head) head = head->next;
+    if(!head) rear = nullptr;
+    else head->prev = nullptr;
+    if(!old_node) return pcb;
+
+    _process_control_block* result = old_node->pcb;
+    old_node->pcb = pcb;
+    old_node->next = nullptr;
+
+    if(rear) rear->next = old_node;
+    else head = old_node;
+    old_node->prev = rear;
+    rear = old_node;
+    return result;
+}
+
+_process_control_block *_process_queue::transfer(_process_queue *queue) {
+    _pcb_node* old_node = head;
+    if(head) head = head->next;
+    if(!head) rear = nullptr;
+    else head->prev = nullptr;
+    if(!old_node) return nullptr;
+
+    _process_control_block* result = old_node->pcb;
+    old_node->pcb = result;
+    old_node->next = nullptr;
+
+    if(queue->rear) queue->rear->next = old_node;
+    else queue->head = old_node;
+    old_node->prev = queue->rear;
+    queue->rear = old_node;
+    return result;
+}
