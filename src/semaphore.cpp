@@ -71,7 +71,15 @@ int sem_wait(sem_t) {
 
 int _sem_signal(sem_t handle) {
     if(handle->blocked.empty()) handle->value++;
-    else handle->blocked.transfer(&_active_processes);
+    else {
+        _process_control_block* pcb = handle->blocked.transfer(&_active_processes);
+        pcb->context.a0 = 0;
+        if(pcb->blocked_queue) {
+            pcb->blocked_queue = nullptr;
+            pcb->wait_time = 0;
+            _waiting_processes.remove(pcb);
+        }
+    }
 
     return 0;
 }
@@ -84,16 +92,45 @@ int sem_signal(sem_t) {
     return exit_code;
 }
 
-int _sem_timedwait(sem_t handle, time_t timeout) {
-    if(timeout == 0) return TIMEOUT;
+void _sem_timedwait(sem_t handle, time_t timeout) {
     if(handle->value > 0) {
         handle->value--;
-        return 0;
+        _running_process->context.a0 = 0;
+        return;
+    }
+    if(timeout == 0) {
+        _running_process->context.a0 = TIMEOUT;
+        return;
     }
 
     _running_process->blocked_queue = &handle->blocked;
     _running_process->wait_time = timeout;
     _waiting_processes.put(_running_process);
     handle->blocked.put(_running_process);
-    return 0;
+    _running_process->context.a0 = 0;
+}
+
+int _sem_trywait(sem_t handle) {
+    if(handle->value > 0) {
+        handle->value--;
+        return 0;
+    }
+    else return 1;
+}
+
+int sem_timedwait(sem_t id, time_t timeout) {
+    register int exit_code asm("a0");
+    asm volatile("mv a2, a1\n"
+                 "mv a1, a0\n"
+                 "mv a0, %0\n"
+                 "ecall" :: "r" (SEM_TIMED_WAIT));
+    return exit_code;
+}
+
+int sem_trywait(sem_t id) {
+    register int exit_code asm("a0");
+    asm volatile("mv a1, a0\n"
+                 "mv a0, %0\n"
+                 "ecall" :: "r" (SEM_TRY_WAIT));
+    return exit_code;
 }

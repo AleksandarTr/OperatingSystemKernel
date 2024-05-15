@@ -202,3 +202,16 @@ _process_control_block *_process_queue::transfer(_process_queue *queue) {
     queue->rear = old_node;
     return result;
 }
+
+void _process_queue::remove_transfer(_pcb_node *rem, _process_queue* queue) {
+    if(rem->prev) rem->prev->next = rem->next;
+    else head = rem->next;
+    if(rem->next) rem->next->prev = rem->prev;
+    else rear = rem->prev;
+
+    rem->next = nullptr;
+    if(queue->rear) queue->rear->next = rem;
+    else queue->head = rem;
+    rem->prev = queue->rear;
+    queue->rear = rem;
+}

@@ -40,6 +40,8 @@ struct _process_queue {
     _process_control_block* get_put(_process_control_block *pcb);
 
     _process_control_block* transfer(_process_queue* queue);
+
+    void remove_transfer(_pcb_node *rem, _process_queue* queue);
 };
 
 struct _memory_header {
@@ -57,11 +59,11 @@ struct _process_control_block {
     _memory_header *memory_header;
     void *pcb_memory_chunk;
 
-    uint64 wait_time = 0;
+    time_t wait_time = 0;
     _process_queue* blocked_queue = nullptr;
 
-    uint64 time_slice;
-    uint64 passed_time;
+    time_t time_slice;
+    time_t passed_time;
 };
 
 extern _process_queue _active_processes;

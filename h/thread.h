@@ -17,6 +17,8 @@ int _thread_exit();
 
 void _thread_dispatch();
 
+void _time_sleep (time_t);
+
 #ifdef __cplusplus
 }
 #endif

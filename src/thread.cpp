@@ -75,3 +75,18 @@ int _thread_exit() {
     _running_process->passed_time = 0;
     return 0;
 }
+
+void _time_sleep (time_t time) {
+    _running_process->wait_time = time;
+    _running_process->context.a0 = 0;
+    _waiting_processes.put(_running_process);
+    _running_process = _active_processes.get();
+}
+
+int time_sleep (time_t) {
+    register int exit_code asm("a0");
+    asm volatile("mv a1, a0\n"
+                 "mv a0, %0\n"
+                 "ecall" :: "r" (TIME_SLEEP));
+    return exit_code;
+}

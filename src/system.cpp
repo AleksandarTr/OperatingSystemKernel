@@ -53,10 +53,33 @@ inline void _handle_syscall(void *syscall, void* arg0, void* arg1, void* arg2, v
         case SEM_SIGNAL:
             _running_process->context.a0 = (uint64) _sem_signal((sem_t) arg0);
             break;
+        case SEM_TIMED_WAIT:
+            _sem_timedwait((sem_t) arg0, (time_t) arg1);
+            break;
+        case SEM_TRY_WAIT:
+            _running_process->context.a0 = (uint64) _sem_trywait((sem_t) arg0);
+            break;
+        case TIME_SLEEP:
+            _time_sleep((time_t) arg0);
+            break;
     }
 }
 
 inline void _handle_timer() {
+    _pcb_node *itr = _waiting_processes.head;
+    while(itr) {
+        _pcb_node *pcb_node = itr;
+        itr = itr->next;
+        if(--pcb_node->pcb->wait_time == 0) {
+            _waiting_processes.remove_transfer(pcb_node, &_active_processes);
+            if(pcb_node->pcb->blocked_queue) {
+                pcb_node->pcb->blocked_queue->remove(pcb_node->pcb);
+                pcb_node->pcb->context.a0 = TIMEOUT;
+                pcb_node->pcb->blocked_queue = nullptr;
+            }
+        }
+    }
+
     _running_process->passed_time++;
     if(_running_process->passed_time >= _running_process->time_slice) {
         _running_process = _active_processes.get_put(_running_process);

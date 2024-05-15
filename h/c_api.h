@@ -31,6 +31,12 @@ int sem_wait (sem_t handle);
 
 int sem_signal(sem_t handle);
 
+int sem_timedwait(sem_t id, time_t timeout);
+
+int sem_trywait(sem_t id);
+
+int time_sleep (time_t);
+
 #ifdef __cplusplus
 }
 #endif

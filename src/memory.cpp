@@ -43,8 +43,7 @@ void _add_chunk(_free_memory_chunk* mem_chunk) {
     else _mem_head = mem_chunk;
     if(next) next->prev = mem_chunk;
 
-    mem_chunk->next = next;
-    mem_chunk->prev = prev;
+    mem_chunk->_init_chunk(mem_chunk->size, prev, next);
 }
 
 inline void _update_next_chunk(_free_memory_chunk* mem_chunk, void* value) {

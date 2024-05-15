@@ -21,8 +21,9 @@ void _sem_wait (sem_t handle);
 
 int _sem_signal(sem_t handle);
 
-int sem_timedwait(sem_t id, time_t timeout);
-int _sem_timedwait(sem_t id, time_t timeout);
+void _sem_timedwait(sem_t id, time_t timeout);
+
+int _sem_trywait(sem_t id);
 
 #ifdef __cplusplus
 }

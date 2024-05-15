@@ -13,7 +13,7 @@ struct Arg {
 void adder(void* arg){
     auto par = (Arg*) arg;
     sem_wait(par->in);
-    for(long long i = 0; i < 100000000; i++);
+    for(long long i = 0; i < 1000000000000; i++);
     (*par->num)++;
     sem_signal(par->out);
 }
@@ -43,7 +43,7 @@ void userMain() {
         thread_create(&handle, adder, &par[i-1]);
     }
 
-    sem_wait(par[10].in);
+    sem_timedwait(par[10].in, 1);
     for(int i = 0; i < 10; i++) sem_close(par[i].in);
 
     mem_free(a);

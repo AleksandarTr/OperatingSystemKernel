@@ -19,6 +19,7 @@ const uint64 SEM_WAIT = 0x23;
 const uint64 SEM_SIGNAL = 0x24;
 const uint64 SEM_TIMED_WAIT = 0x25;
 const uint64 SEM_TRY_WAIT = 0x26;
+const uint64 TIME_SLEEP = 0x31;
 
 void _init_interrupts();
 
