@@ -37,6 +37,11 @@ int sem_trywait(sem_t id);
 
 int time_sleep (time_t);
 
+const int EOF = -1;
+char getc ();
+
+void putc (char);
+
 #ifdef __cplusplus
 }
 #endif

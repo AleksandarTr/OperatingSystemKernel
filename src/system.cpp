@@ -4,6 +4,8 @@
 #include "../h/thread.h"
 #include "../h/memory.h"
 #include "../h/semaphore.h"
+#include "../h/console.h"
+#include "../h/c_api.h"
 
 const uint8 SOFTWARE_INTERRUPT_BIT = 1;
 const uint8 HARDWARE_INTERRUPT_BIT = 9;
@@ -59,6 +61,12 @@ inline void _handle_syscall(void *syscall, void* arg0, void* arg1, void* arg2, v
         case TIME_SLEEP:
             _time_sleep((time_t) arg0);
             break;
+        case GET_CHAR:
+            //_getc();
+            break;
+        case PUT_CHAR:
+            _putc((char) (uint64) arg0);
+            break;
     }
 }
 
@@ -84,6 +92,20 @@ inline void _handle_timer() {
     }
 }
 
+inline void _handle_console() {
+    while(CONSOLE_TX_STATUS_BIT & *(char*)CONSOLE_STATUS) {
+        volatile char ch = _output_buffer->remove();
+        if(ch == (char) EOF) break;
+        *((char*) CONSOLE_TX_DATA) = ch;
+    }
+
+    while(CONSOLE_RX_STATUS_BIT & *(char*)CONSOLE_STATUS) {
+        char ch = *((char*) CONSOLE_RX_DATA);
+        if(ch == 0) return;
+        _input_buffer->insert(ch);
+    }
+}
+
 inline void _handle_external_interrupt(uint64 cause) {
     const uint64 TIMER = 1;
     const uint64 HARDWARE_INTERRUPT = 9;
@@ -99,7 +121,7 @@ inline void _handle_external_interrupt(uint64 cause) {
             break;
         case HARDWARE_INTERRUPT: {
             int device_id = plic_claim();
-            //TODO: Handle device input
+            if(device_id == CONSOLE_IRQ) _handle_console();
             plic_complete(device_id);
             interrupt_memory &= ~(1ull << HARDWARE_INTERRUPT_BIT);
             break;

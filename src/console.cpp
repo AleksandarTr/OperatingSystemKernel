@@ -1,0 +1,46 @@
+#include "../h/console.h"
+#include "../h/memory.h"
+#include "../h/system.h"
+#include "../h/c_api.h"
+
+_console_buffer *_input_buffer = nullptr;
+_console_buffer *_output_buffer = nullptr;
+sem_t _input_available = nullptr;
+
+void _init_buffer(_console_buffer** buffer) {
+    *buffer = (_console_buffer*) _allocate_chunk(sizeof(*buffer) + sizeof(_internal_memory_chunk));
+    if(!*buffer) _turn_off();
+    *buffer = (_console_buffer*) ((char*) *buffer + sizeof(_internal_memory_chunk));
+    (*buffer)->front = 0;
+    (*buffer)->rear = 0;
+}
+
+void _init_console() {
+    _init_buffer(&_input_buffer);
+    _init_buffer(&_output_buffer);
+    if(_sem_open(&_input_available, 0)) _turn_off();
+}
+
+char _console_buffer::remove() {
+    if(rear == front) return EOF;
+    char result = buffer[front];
+    front = (front + 1) % CONSOLE_BUFFER_SIZE;
+    return result;
+}
+
+void _console_buffer::insert(char ch) {
+    uint32 new_rear = (rear + 1) % CONSOLE_BUFFER_SIZE;
+    if(new_rear == front) return;
+    buffer[rear] = ch;
+    rear = new_rear;
+}
+
+void _putc(char ch) {
+    _output_buffer->insert(ch);
+}
+
+void putc(char) {
+    asm volatile("mv a1, a0\n"
+                 "mv a0, %0\n"
+                 "ecall" :: "r" (PUT_CHAR));
+}

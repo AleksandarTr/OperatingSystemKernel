@@ -3,6 +3,7 @@
 #include "../h/system.h"
 #include "../h/thread.h"
 #include "../h/c_api.h"
+#include "../h/console.h"
 
 struct Arg {
     volatile int *num;
@@ -18,7 +19,12 @@ void adder(void* arg){
     sem_signal(par->out);
 }
 
+void print_string(const char *str) {
+    while(*str) putc(*(str++));
+}
+
 void userMain() {
+    print_string("User thread started.\n");
     int *a = (int*) mem_alloc(sizeof(int));
     *a = 5;
     int *b = (int*) mem_alloc(sizeof(int));
@@ -58,8 +64,9 @@ void main() {
     _init_memory();
     _init_interrupts();
     _init_kernel_process();
+    _init_console();
 
     _create_heavy_process(userMain);
     while(!_active_processes.empty()) thread_dispatch();
-    _turn_off();
+    //_turn_off();
 }
