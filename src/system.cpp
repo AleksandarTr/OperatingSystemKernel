@@ -5,9 +5,6 @@
 #include "../h/memory.h"
 #include "../h/semaphore.h"
 
-extern "C" int _mem_free(void*);
-extern "C" void* allocateChunk(size_t);
-
 const uint8 SOFTWARE_INTERRUPT_BIT = 1;
 const uint8 HARDWARE_INTERRUPT_BIT = 9;
 const uint8 PSW_I = 5;
@@ -18,7 +15,7 @@ inline void _handle_syscall(void *syscall, void* arg0, void* arg1, void* arg2, v
 
     switch ((uint64) syscall) {
         case MEM_ALLOC:
-            _running_process->context.a0 = (uint64) _mem_alloc_((uint64) arg0);
+            _running_process->context.a0 = (uint64) _mem_alloc((uint64) arg0 * MEM_BLOCK_SIZE);
             break;
         case MEM_FREE:
             _running_process->context.a0 = (uint64) _mem_free(arg0);

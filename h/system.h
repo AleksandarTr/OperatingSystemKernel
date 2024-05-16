@@ -1,10 +1,6 @@
 #ifndef PROJECT_SYSTEM_H
 #define PROJECT_SYSTEM_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
 const uint64 MEM_ALLOC = 0x1;
 const uint64 MEM_FREE = 0x2;
 const uint64 REGULAR_MEM_ALLOC = 0x3;
@@ -23,10 +19,6 @@ const uint64 TIME_SLEEP = 0x31;
 
 void _init_interrupts();
 
-void _turn_off();
-
-#ifdef __cplusplus
-};
-#endif
+extern "C" void _turn_off();
 
 #endif //PROJECT_SYSTEM_H

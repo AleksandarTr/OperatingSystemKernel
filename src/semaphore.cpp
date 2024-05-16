@@ -106,7 +106,7 @@ void _sem_timedwait(sem_t handle, time_t timeout) {
     _running_process->blocked_queue = &handle->blocked;
     _running_process->wait_time = timeout;
     _waiting_processes.put(_running_process);
-    handle->blocked.put(_running_process);
+    blockProcess(handle);
     _running_process->context.a0 = 0;
 }
 

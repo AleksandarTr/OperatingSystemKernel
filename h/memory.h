@@ -3,10 +3,6 @@
 
 #include "../lib/hw.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
 struct _internal_memory_chunk {
     size_t free_flag : 1; // 1 if free, otherwise 0
     size_t size : (sizeof(size_t) * 8 - 1); // size of the memory chunk in memory blocks
@@ -47,8 +43,6 @@ extern _free_memory_chunk* _mem_head; // head the free memory linked list
 
 void _init_memory();
 
-void *_mem_alloc_(size_t);
-
 void* _mem_alloc(size_t);
 
 int _mem_free(void *);
@@ -58,9 +52,5 @@ void* _allocate_chunk(size_t size);
 int _free_chunk(_internal_memory_chunk* memChunk);
 
 void _free_chunk_list(void*);
-
-#ifdef __cplusplus
-}
-#endif
 
 #endif

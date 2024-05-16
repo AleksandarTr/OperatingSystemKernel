@@ -136,23 +136,6 @@ inline void _init_fragment_in_chunk(_allocation_memory_chunk* mem_chunk, _proces
     first_frag->free_flag = true;
 }
 
-inline void _init_fragments_in_chunk(_allocation_memory_chunk* mem_chunk, _process_control_block *pcb) {
-    //Add chunk to the process' memory chunks
-    mem_chunk->largest_free_fragment = MEM_BLOCK_SIZE - 2 * sizeof(_memory_fragment) - sizeof(_allocation_memory_chunk);
-    mem_chunk->next_chunk = (_allocation_memory_chunk*) pcb->memory_header->memory;
-    mem_chunk->fragment_count = FRAGMENT_STARTING_COUNT + 1;
-    pcb->memory_header->memory = mem_chunk;
-
-    //Make one fragment which occupies the whole free space of the memory chunk
-    _memory_fragment* first_frag = (_memory_fragment*) ((char*) mem_chunk + sizeof(_allocation_memory_chunk));
-    first_frag->size = mem_chunk->largest_free_fragment;
-    first_frag->free_flag = true;
-
-    _memory_fragment* second_frag = (_memory_fragment*) ((char*) mem_chunk + MEM_BLOCK_SIZE - sizeof(_memory_fragment));
-    second_frag->size = (mem_chunk->size - 1) * MEM_BLOCK_SIZE;
-    second_frag->free_flag = false;
-}
-
 inline void _find_largest_fragment(_allocation_memory_chunk* mem_chunk) {
     //Find the largest free fragment in the given chunk
     mem_chunk->largest_free_fragment = 0;
@@ -180,37 +163,6 @@ bool _try_expanding_chunk(_allocation_memory_chunk* mem_chunk, size_t size) {
 
     mem_chunk->size += blockSize;
     return true;
-}
-
-void* _mem_alloc_(size_t size) {
-    _process_control_block *pcb = _running_process;
-
-    _allocation_memory_chunk *itr = (_allocation_memory_chunk*) pcb->memory_header->memory;
-    _memory_fragment* res;
-    while(itr) {
-        if(itr->largest_free_fragment < size * MEM_BLOCK_SIZE) {
-            itr = itr->next_chunk;
-            continue;
-        }
-        res = (_memory_fragment*)((char*) itr + sizeof(_allocation_memory_chunk));
-
-        for(int i = 0; i <= itr->fragment_count; i++) {
-            if(((size_t) res + sizeof(_memory_fragment)) % MEM_BLOCK_SIZE == 0 && res->size >= size * MEM_BLOCK_SIZE) {
-                _allocate_fragment(itr, res, size * MEM_BLOCK_SIZE);
-                return (char*) res + sizeof(_memory_fragment);
-            }
-            res = (_memory_fragment*)((char*) res + sizeof(_memory_fragment) + res->size);
-        }
-        itr = itr->next_chunk;
-    }
-
-    //TODO: Add chunk expansion
-
-    itr = (_allocation_memory_chunk*) _allocate_chunk(size + 1);
-    if(!itr) return nullptr;
-    res = (_memory_fragment*) ((char*)itr + MEM_BLOCK_SIZE - sizeof(_memory_fragment));
-    _init_fragments_in_chunk(itr, pcb);
-    return (char*) res + sizeof(_memory_fragment);
 }
 
 void *mem_alloc(size_t) {
@@ -300,8 +252,6 @@ inline void _try_fragment_merge(_memory_fragment* mem_frag, _allocation_memory_c
         mem_frag->size += next_frag->size + sizeof(_memory_fragment);
         mem_chunk->fragment_count--;
     }
-    //Update largest_free_fragment if necessary
-    if(mem_chunk->largest_free_fragment < mem_frag->size) mem_chunk->largest_free_fragment = mem_frag->size;
 }
 
 int _mem_free(void *fragment) {
@@ -348,10 +298,14 @@ int _mem_free(void *fragment) {
     //Try merging the newly freed fragment with the next and the previous fragment
     mem_frag->free_flag = true;
     _try_fragment_merge(mem_frag, itr);
-    if(prev_frag && prev_frag->free_flag) _try_fragment_merge(prev_frag, itr);
+    if(prev_frag && prev_frag->free_flag) {
+        _try_fragment_merge(prev_frag, itr);
+        if(itr->largest_free_fragment < prev_frag->size) itr->largest_free_fragment = prev_frag->size;
+    }
+    else if(itr->largest_free_fragment < mem_frag->size) itr->largest_free_fragment = mem_frag->size;
 
     //If there are no more assigned fragments left in the chunk, free the chunk
-    if(itr->largest_free_fragment == itr->size * MEM_BLOCK_SIZE - sizeof(_allocation_memory_chunk) - sizeof(_memory_fragment)) {
+    if(itr->fragment_count == FRAGMENT_STARTING_COUNT) {
         if(prev) prev->next_chunk = itr->next_chunk;
         else pcb->memory_header->memory = itr->next_chunk;
         return _free_chunk(itr);

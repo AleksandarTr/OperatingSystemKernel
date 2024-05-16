@@ -3,10 +3,6 @@
 
 #include "../lib/hw.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
 struct _sem;
 typedef _sem* sem_t;
 
@@ -24,9 +20,5 @@ int _sem_signal(sem_t handle);
 void _sem_timedwait(sem_t id, time_t timeout);
 
 int _sem_trywait(sem_t id);
-
-#ifdef __cplusplus
-}
-#endif
 
 #endif //PROJECT_SEMAPHORE_H
