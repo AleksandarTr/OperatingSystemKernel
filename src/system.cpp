@@ -66,11 +66,9 @@ inline void _handle_syscall(void *syscall, void* arg0, void* arg1, void* arg2, v
             break;
         case GET_CHAR:
             _getc();
-            //_handle_console();
             break;
         case PUT_CHAR:
             _putc((char) (uint64) arg0);
-            //_handle_console();
             break;
     }
 }
@@ -98,15 +96,15 @@ inline void _handle_timer() {
 }
 
 inline void _handle_console() {
-    while(CONSOLE_TX_STATUS_BIT & *(char*)CONSOLE_STATUS) {
-        volatile char ch = _output_buffer->remove();
+    while(CONSOLE_TX_STATUS_BIT & *((char*)CONSOLE_STATUS)) {
+        char ch = _output_buffer->remove();
         if(ch == (char) EOF) break;
         *((char*) CONSOLE_TX_DATA) = ch;
     }
-    _write_ready = CONSOLE_TX_STATUS_BIT & *(char*)CONSOLE_STATUS;
+    _write_ready = CONSOLE_TX_STATUS_BIT & *((char*)CONSOLE_STATUS);
 
-    while(CONSOLE_RX_STATUS_BIT & *(char*)CONSOLE_STATUS) {
-        volatile char ch = *((char*) CONSOLE_RX_DATA);
+    while(CONSOLE_RX_STATUS_BIT & *((char*)CONSOLE_STATUS)) {
+        char ch = *((char*) CONSOLE_RX_DATA);
         if(ch == 0) return;
         _process_control_block* blocked_process = nullptr;
         if(_input_available->blocked.head) blocked_process = _input_available->blocked.head->pcb;
@@ -114,7 +112,7 @@ inline void _handle_console() {
         _sem_signal(_input_available);
         if(blocked_process) blocked_process->context.a0 = ch;
     }
-    _read_ready = CONSOLE_RX_STATUS_BIT & *(char*)CONSOLE_STATUS;
+    _read_ready = CONSOLE_RX_STATUS_BIT & *((char*)CONSOLE_STATUS);
 }
 
 inline void _handle_external_interrupt(uint64 cause) {

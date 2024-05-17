@@ -52,11 +52,18 @@ void userMain() {
     sem_timedwait(par[10].in, 1);
     //for(int i = 0; i < 10; i++) sem_close(par[i].in);
 
+    print_string("Please enter your name:\n");
     char ch = 0;
+    int index = 0;
+    char buffer[50];
     while(ch != '\r') {
         ch = getc();
-        putc(ch);
+        buffer[index++] = ch;
     }
+    buffer[index] = 0;
+    print_string("Hello ");
+    print_string(buffer);
+    print_string("\nNice to meet you!");
 
     mem_free(a);
     mem_free(c);
