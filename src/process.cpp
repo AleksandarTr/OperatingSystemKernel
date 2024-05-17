@@ -1,7 +1,7 @@
 #include "../h/process.h"
 #include "../h/memory.h"
 #include "../h/system.h"
-#include "../h/c_api.h"
+#include "../h/syscall_c.hpp"
 
 _process_queue _active_processes;
 _process_queue _waiting_processes;

@@ -1,7 +1,8 @@
 #include "../h/thread.h"
 #include "../h/system.h"
 #include "../h/memory.h"
-#include "../h/c_api.h"
+#include "../h/syscall_c.hpp"
+#include "../h/syscall_cpp.hpp"
 
 int thread_create (thread_t* handle, void(*start_routine)(void*),void* arg) {
     register int exit_code asm("a0");
@@ -89,4 +90,44 @@ int time_sleep (time_t) {
                  "mv a0, %0\n"
                  "ecall" :: "r" (TIME_SLEEP));
     return exit_code;
+}
+
+Thread::Thread(void (*body)(void *), void *arg) : body(body), arg(arg) {}
+
+void Thread::_run(void *arg) {
+    Thread *thread = (Thread*) arg;
+    if(thread->body) thread->body(thread->arg);
+    else thread->run();
+}
+
+int Thread::start() {
+    if(started) return -3;
+    started = true;
+    return thread_create(&myHandle, Thread::_run, this);
+}
+
+void Thread::dispatch() {
+    thread_dispatch();
+}
+
+int Thread::sleep(time_t time) {
+    return time_sleep(time);
+}
+
+Thread::~Thread() {}
+
+PeriodicThread::PeriodicThread(time_t period) : Thread(nullptr, nullptr), period(period) {}
+
+void PeriodicThread::run() {
+    while(!terminated) {
+        time_t start_time = _global_timer;
+        periodicActivation();
+        time_t end_time = _global_timer;
+        time_t elapsed_time = end_time - start_time;
+        if(elapsed_time < period && !terminated) time_sleep(period - elapsed_time);
+    }
+}
+
+void PeriodicThread::terminate() {
+    terminated = true;
 }

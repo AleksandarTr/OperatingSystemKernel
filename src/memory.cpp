@@ -1,8 +1,9 @@
 #include "../h/memory.h"
-#include "../h/c_api.h"
+#include "../h/syscall_c.hpp"
 #include "../h/process.h"
 #include "../h/system.h"
 #include "../h/thread.h"
+#include "../h/syscall_cpp.hpp"
 
 _free_memory_chunk* _mem_head = nullptr;
 
@@ -328,4 +329,12 @@ void _free_chunk_list(void* list) {
         itr = itr->next_chunk;
         _free_chunk(prev);
     }
+}
+
+void* ::operator new (size_t size) {
+    return mem_alloc(size);
+}
+
+void ::operator delete (void* mem) {
+    mem_free(mem);
 }

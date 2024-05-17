@@ -19,6 +19,8 @@ const uint64 TIME_SLEEP = 0x31;
 const uint64 GET_CHAR = 0x41;
 const uint64 PUT_CHAR = 0x42;
 
+extern time_t _global_timer;
+
 void _init_interrupts();
 
 extern "C" void _turn_off();

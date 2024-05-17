@@ -1,5 +1,5 @@
-#ifndef PROJECT_C_API_H
-#define PROJECT_C_API_H
+#ifndef PROJECT_SYSCALL_C_HPP
+#define PROJECT_SYSCALL_C_HPP
 
 #include "../lib/hw.h"
 

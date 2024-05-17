@@ -2,7 +2,8 @@
 #include "../h/process.h"
 #include "../h/memory.h"
 #include "../h/system.h"
-#include "../h/c_api.h"
+#include "../h/syscall_c.hpp"
+#include "../h/syscall_cpp.hpp"
 
 int _sem_open (sem_t* handle, unsigned init) {
     if(!handle) return -1;
@@ -128,4 +129,28 @@ int sem_trywait(sem_t id) {
                  "mv a0, %0\n"
                  "ecall" :: "r" (SEM_TRY_WAIT));
     return exit_code;
+}
+
+Semaphore::Semaphore(unsigned int init) {
+    sem_open(&myHandle, init);
+}
+
+Semaphore::~Semaphore() {
+    sem_close(myHandle);
+}
+
+int Semaphore::wait() {
+    return sem_wait(myHandle);
+}
+
+int Semaphore::signal() {
+    return sem_signal(myHandle);
+}
+
+int Semaphore::timedWait(time_t time) {
+    return sem_timedwait(myHandle, time);
+}
+
+int Semaphore::tryWait() {
+    return sem_trywait(myHandle);
 }

@@ -1,8 +1,9 @@
 #include "../h/console.h"
 #include "../h/memory.h"
 #include "../h/system.h"
-#include "../h/c_api.h"
+#include "../h/syscall_c.hpp"
 #include "../h/process.h"
+#include "../h/syscall_cpp.hpp"
 
 _console_buffer *_input_buffer = nullptr;
 _console_buffer *_output_buffer = nullptr;
@@ -57,4 +58,12 @@ char getc() {
     asm volatile("mv a0, %0\n"
                  "ecall" :: "r" (GET_CHAR));
     return result;
+}
+
+void Console::putc(char ch) {
+    putc(ch);
+}
+
+char Console::getc() {
+    return getc();
 }

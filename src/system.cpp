@@ -5,7 +5,7 @@
 #include "../h/memory.h"
 #include "../h/semaphore.h"
 #include "../h/console.h"
-#include "../h/c_api.h"
+#include "../h/syscall_c.hpp"
 
 const uint8 SOFTWARE_INTERRUPT_BIT = 1;
 const uint8 HARDWARE_INTERRUPT_BIT = 9;
@@ -14,6 +14,8 @@ const uint8 MODE = 8;
 
 bool _write_ready = false;
 bool _read_ready = false;
+
+time_t _global_timer = 0;
 
 inline void _handle_syscall(void *syscall, void* arg0, void* arg1, void* arg2, void* arg3) {
     _running_process->context.pc += 4;
@@ -93,6 +95,8 @@ inline void _handle_timer() {
         _running_process = _active_processes.get_put(_running_process);
         _running_process->passed_time = 0;
     }
+
+    _global_timer++;
 }
 
 inline void _handle_console() {

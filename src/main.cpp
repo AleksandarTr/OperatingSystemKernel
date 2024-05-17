@@ -2,7 +2,7 @@
 #include "../h/process.h"
 #include "../h/system.h"
 #include "../h/thread.h"
-#include "../h/c_api.h"
+#include "../h/syscall_c.hpp"
 #include "../h/console.h"
 
 struct Arg {
