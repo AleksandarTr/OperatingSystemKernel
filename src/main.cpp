@@ -52,6 +52,12 @@ void userMain() {
     sem_timedwait(par[10].in, 1);
     //for(int i = 0; i < 10; i++) sem_close(par[i].in);
 
+    char ch = 0;
+    while(ch != '\r') {
+        ch = getc();
+        putc(ch);
+    }
+
     mem_free(a);
     mem_free(c);
     mem_free(d);
@@ -67,6 +73,5 @@ void main() {
     _init_console();
 
     _create_heavy_process(userMain);
-    while(!_active_processes.empty()) thread_dispatch();
-    //_turn_off();
+    while(!_active_processes.empty() || _input_available->blocked.head || !_waiting_processes.empty()) thread_dispatch();
 }

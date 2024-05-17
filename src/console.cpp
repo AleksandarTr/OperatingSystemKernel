@@ -2,6 +2,7 @@
 #include "../h/memory.h"
 #include "../h/system.h"
 #include "../h/c_api.h"
+#include "../h/process.h"
 
 _console_buffer *_input_buffer = nullptr;
 _console_buffer *_output_buffer = nullptr;
@@ -35,6 +36,12 @@ void _console_buffer::insert(char ch) {
     rear = new_rear;
 }
 
+void _getc() {
+    _process_control_block *prev_running = _running_process;
+    _sem_wait(_input_available);
+    if(prev_running == _running_process) _running_process->context.a0 = _input_buffer->remove();
+}
+
 void _putc(char ch) {
     _output_buffer->insert(ch);
 }
@@ -43,4 +50,11 @@ void putc(char) {
     asm volatile("mv a1, a0\n"
                  "mv a0, %0\n"
                  "ecall" :: "r" (PUT_CHAR));
+}
+
+char getc() {
+    register char result asm("a0");
+    asm volatile("mv a0, %0\n"
+                 "ecall" :: "r" (GET_CHAR));
+    return result;
 }

@@ -12,6 +12,9 @@ const uint8 HARDWARE_INTERRUPT_BIT = 9;
 const uint8 PSW_I = 5;
 const uint8 MODE = 8;
 
+bool _write_ready = false;
+bool _read_ready = false;
+
 inline void _handle_syscall(void *syscall, void* arg0, void* arg1, void* arg2, void* arg3) {
     _running_process->context.pc += 4;
 
@@ -62,10 +65,12 @@ inline void _handle_syscall(void *syscall, void* arg0, void* arg1, void* arg2, v
             _time_sleep((time_t) arg0);
             break;
         case GET_CHAR:
-            //_getc();
+            _getc();
+            //_handle_console();
             break;
         case PUT_CHAR:
             _putc((char) (uint64) arg0);
+            //_handle_console();
             break;
     }
 }
@@ -98,12 +103,18 @@ inline void _handle_console() {
         if(ch == (char) EOF) break;
         *((char*) CONSOLE_TX_DATA) = ch;
     }
+    _write_ready = CONSOLE_TX_STATUS_BIT & *(char*)CONSOLE_STATUS;
 
     while(CONSOLE_RX_STATUS_BIT & *(char*)CONSOLE_STATUS) {
-        char ch = *((char*) CONSOLE_RX_DATA);
+        volatile char ch = *((char*) CONSOLE_RX_DATA);
         if(ch == 0) return;
-        _input_buffer->insert(ch);
+        _process_control_block* blocked_process = nullptr;
+        if(_input_available->blocked.head) blocked_process = _input_available->blocked.head->pcb;
+        else _input_buffer->insert(ch);
+        _sem_signal(_input_available);
+        if(blocked_process) blocked_process->context.a0 = ch;
     }
+    _read_ready = CONSOLE_RX_STATUS_BIT & *(char*)CONSOLE_STATUS;
 }
 
 inline void _handle_external_interrupt(uint64 cause) {
@@ -121,7 +132,10 @@ inline void _handle_external_interrupt(uint64 cause) {
             break;
         case HARDWARE_INTERRUPT: {
             int device_id = plic_claim();
-            if(device_id == CONSOLE_IRQ) _handle_console();
+            if(device_id == CONSOLE_IRQ) {
+                _read_ready = true;
+                _write_ready = true;
+            }
             plic_complete(device_id);
             interrupt_memory &= ~(1ull << HARDWARE_INTERRUPT_BIT);
             break;
@@ -163,17 +177,13 @@ extern "C" void _handle_interrupt(void *syscall, void* arg0, void* arg1, void* a
     
     if(cause >> 63) _handle_external_interrupt(cause);
     else _handle_internal_interrupt(syscall, arg0, arg1, arg2, arg3, cause);
+    if(_read_ready || _write_ready) _handle_console();
 
     uint64 sstatus;
     asm volatile("csrr %0, sstatus" : "=r" (sstatus));
-    if(_running_process->mode){
-        sstatus |= 1ull << MODE;
-        sstatus &= ~(1ull << PSW_I);
-    }
-    else {
-        sstatus |= 1ull << PSW_I;
-        sstatus &= ~(1ull << MODE);
-    }
+    if(_running_process->mode) sstatus |= 1ull << MODE;
+    else sstatus &= ~(1ull << MODE);
+    sstatus |= 1ull << PSW_I;
     asm volatile("csrw sstatus, %0" :: "r" (sstatus));
 }
 

@@ -4,11 +4,6 @@
 #include "../h/system.h"
 #include "../h/c_api.h"
 
-struct _sem {
-    unsigned value;
-    _process_queue blocked;
-};
-
 int _sem_open (sem_t* handle, unsigned init) {
     if(!handle) return -1;
     *handle = (sem_t) _mem_alloc(sizeof(_sem));

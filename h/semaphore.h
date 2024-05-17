@@ -2,8 +2,13 @@
 #define PROJECT_SEMAPHORE_H
 
 #include "../lib/hw.h"
+#include "../h/process.h"
 
-struct _sem;
+struct _sem {
+    unsigned value;
+    _process_queue blocked;
+};
+
 typedef _sem* sem_t;
 
 const int SEM_DEAD = -1;
