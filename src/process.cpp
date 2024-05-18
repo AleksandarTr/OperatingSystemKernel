@@ -45,7 +45,7 @@ void _zero_context(_process_control_block* pcb) {
     pcb->general_context.pc = 0;
 }
 
-void _init_pcb(_process_control_block *pcb) {
+void _init_pcb(_process_control_block *pcb, void* process_chunk) {
     pcb->pid = _next_pid++;
     _zero_context(pcb);
     pcb->context.sp = (uint64) pcb - (uint64) pcb % 16;
@@ -54,14 +54,15 @@ void _init_pcb(_process_control_block *pcb) {
     pcb->time_slice = DEFAULT_TIME_SLICE;
     pcb->wait_time = 0;
     pcb->blocked_queue = nullptr;
+    pcb->passed_time = 0;
+    pcb->pcb_memory_chunk = process_chunk;
 }
 
 _process_control_block* _create_process() {
     _internal_memory_chunk *process_chunk = (_internal_memory_chunk*) _allocate_chunk((DEFAULT_STACK_SIZE + sizeof(_process_control_block) + (15 - sizeof(_process_control_block) % 16) + sizeof(_internal_memory_chunk) + sizeof(uint64) + MEM_BLOCK_SIZE - 1) / MEM_BLOCK_SIZE);
     if(!process_chunk) return nullptr;
     _process_control_block* new_process = (_process_control_block*) ((char*)process_chunk + process_chunk->size * MEM_BLOCK_SIZE - sizeof(_process_control_block));
-    _init_pcb(new_process);
-    new_process->pcb_memory_chunk = (void*) process_chunk;
+    _init_pcb(new_process, process_chunk);
 
     return new_process;
 }
@@ -70,8 +71,8 @@ _process_control_block* _create_process_without_stack() {
     auto* process_chunk = (_internal_memory_chunk*) _allocate_chunk((sizeof(_process_control_block) + sizeof(_internal_memory_chunk) + MEM_BLOCK_SIZE - 1) / MEM_BLOCK_SIZE);
     if(!process_chunk) return nullptr;
     _process_control_block* pcb = (_process_control_block*) ((char*) process_chunk + sizeof(_internal_memory_chunk));
-    pcb->pcb_memory_chunk = process_chunk;
-    _init_pcb(pcb);
+    _init_pcb(pcb, process_chunk);
+
     return pcb;
 }
 
@@ -100,7 +101,11 @@ _process_control_block* _create_heavy_process(void (*mainFun)()) {
 int _kill_process(_process_control_block* pcb) {
     if(!pcb) return -1;
     if(!pcb->pcb_memory_chunk) return -2;
-    if(_running_process != pcb) _active_processes.remove(pcb);
+    if(_running_process != pcb) {
+        if(pcb->wait_time) _waiting_processes.remove(pcb);
+        if(pcb->blocked_queue) pcb->blocked_queue->remove(pcb);
+        _active_processes.remove(pcb);
+    }
     return _free_chunk((_internal_memory_chunk*) pcb->pcb_memory_chunk);
 }
 
@@ -132,8 +137,8 @@ void _process_queue::put(_process_control_block *val) {
     auto* node = (_pcb_node*) _kernel_alloc(sizeof(_pcb_node));
     if(!node) _turn_off(); //Fatal error: cannot allocate memory for scheduling
     node->pcb = val;
-    node->next = nullptr;
 
+    node->next = nullptr;
     if(rear) rear->next = node;
     else head = node;
     node->prev = rear;
@@ -160,11 +165,11 @@ void _process_queue::remove(_process_control_block *pcb) {
     else head = itr->next;
     if(itr->next) itr->next->prev = itr->prev;
     else rear = itr->prev;
-    _kernel_free(itr);
+    if(_kernel_free(itr)) _turn_off(); //Fatal error: Cannot deallocate kernel memory
 }
 
 bool _process_queue::empty() {
-    return rear == head && head == nullptr;
+    return head == nullptr;
 }
 
 _pcb_node *_process_queue::get_node() {

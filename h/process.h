@@ -55,8 +55,8 @@ struct _process_control_block {
     _memory_header *memory_header;
     void *pcb_memory_chunk;
 
-    time_t wait_time = 0;
-    _process_queue* blocked_queue = nullptr;
+    time_t wait_time;
+    _process_queue* blocked_queue;
 
     time_t time_slice;
     time_t passed_time;

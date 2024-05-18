@@ -154,15 +154,15 @@ bool _try_expanding_chunk(_allocation_memory_chunk* mem_chunk, size_t size) {
     if(next_chunk->size < blockSize) return false;
 
     _remove_chunk(next_chunk);
+    mem_chunk->size += blockSize;
     if(next_chunk->size > blockSize) {
         _free_memory_chunk* new_chunk = (_free_memory_chunk*)((char*) next_chunk + blockSize * MEM_BLOCK_SIZE);
         new_chunk->size = next_chunk->size - blockSize;
         _add_chunk(new_chunk);
         _update_next_chunk(new_chunk, new_chunk);
     }
-    else _update_next_chunk(_mem_head, nullptr);
+    else _update_next_chunk((_free_memory_chunk*) mem_chunk, nullptr);
 
-    mem_chunk->size += blockSize;
     return true;
 }
 
@@ -175,14 +175,13 @@ void *mem_alloc(size_t) {
 }
 
 void *_mem_alloc(size_t size) {
+    if(size == 0) return nullptr;
     _process_control_block *pcb = _running_process;
     size_t blockSize = (size + sizeof(_allocation_memory_chunk) + sizeof(_memory_fragment) + MEM_BLOCK_SIZE - 1) / MEM_BLOCK_SIZE;
 
     //Find a chunk, which has enough space to allocate the requested size
     _allocation_memory_chunk *itr = (_allocation_memory_chunk*) pcb->memory_header->memory;
     while(itr && itr->largest_free_fragment < size) itr = itr->next_chunk;
-
-    //TODO : check if mem_chunk gets removed from process memory linked list
 
     if(!itr) {
         itr = (_allocation_memory_chunk*) pcb->memory_header->memory;

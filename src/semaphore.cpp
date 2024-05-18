@@ -60,6 +60,7 @@ void _sem_wait (sem_t handle) {
         _running_process->context.a0 = -3;
         return;
     }
+
     if(handle->value > 0) {
         handle->value--;
         _running_process->context.a0 = 0;
@@ -77,11 +78,13 @@ int sem_wait(sem_t) {
 
 int _sem_signal(sem_t handle) {
     if(!handle) return -1;
+
     if(handle->blocked.empty()) handle->value++;
     else {
         _pcb_node* blocked_node = handle->blocked.get_node();
         _active_processes.put_node(blocked_node);
         blocked_node->pcb->context.a0 = 0;
+
         if(blocked_node->pcb->blocked_queue) {
             blocked_node->pcb->blocked_queue = nullptr;
             blocked_node->pcb->wait_time = 0;
@@ -105,11 +108,13 @@ void _sem_timedwait(sem_t handle, time_t timeout) {
         _running_process->context.a0 = -3;
         return;
     }
+
     if(handle->value > 0) {
         handle->value--;
         _running_process->context.a0 = 0;
         return;
     }
+
     if(timeout == 0) {
         _running_process->context.a0 = TIMEOUT;
         return;
@@ -118,11 +123,13 @@ void _sem_timedwait(sem_t handle, time_t timeout) {
     _running_process->blocked_queue = &handle->blocked;
     _running_process->wait_time = timeout;
     _waiting_processes.put(_running_process);
-    block_process(handle);
     _running_process->context.a0 = 0;
+    block_process(handle);
 }
 
 int _sem_trywait(sem_t handle) {
+    if(!handle) return -3;
+
     if(handle->value > 0) {
         handle->value--;
         return 0;

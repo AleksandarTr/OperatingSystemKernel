@@ -91,8 +91,7 @@ inline void _handle_timer() {
         }
     }
 
-    _running_process->passed_time++;
-    if(_running_process->passed_time >= _running_process->time_slice) {
+    if(++_running_process->passed_time >= _running_process->time_slice) {
         _pcb_node* node = _active_processes.get_node();
         if(node) {
             _process_control_block *next_running = node->pcb;

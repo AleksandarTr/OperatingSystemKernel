@@ -92,6 +92,7 @@ void _time_sleep (time_t time) {
     node->pcb = _running_process;
     _waiting_processes.put_node(node);
     _running_process = next_running;
+    _running_process->passed_time = 0;
 }
 
 int time_sleep (time_t) {
