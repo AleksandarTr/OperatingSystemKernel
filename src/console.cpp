@@ -1,7 +1,7 @@
 #include "../h/console.h"
 #include "../h/memory.h"
 #include "../h/system.h"
-#include "../h/syscall_c.hpp"
+#include "../h/syscall_c.h"
 #include "../h/process.h"
 #include "../h/syscall_cpp.hpp"
 
@@ -10,7 +10,7 @@ _console_buffer *_output_buffer = nullptr;
 sem_t _input_available = nullptr;
 
 void _init_buffer(_console_buffer** buffer) {
-    *buffer = (_console_buffer*) _allocate_chunk(sizeof(*buffer) + sizeof(_internal_memory_chunk));
+    *buffer = (_console_buffer*) _allocate_chunk((sizeof(_console_buffer) + sizeof(_internal_memory_chunk) + MEM_BLOCK_SIZE - 1) / MEM_BLOCK_SIZE);
     if(!*buffer) _turn_off();
     *buffer = (_console_buffer*) ((char*) *buffer + sizeof(_internal_memory_chunk));
     (*buffer)->front = 0;
@@ -61,9 +61,9 @@ char getc() {
 }
 
 void Console::putc(char ch) {
-    putc(ch);
+    ::putc(ch);
 }
 
 char Console::getc() {
-    return getc();
+    return ::getc();
 }

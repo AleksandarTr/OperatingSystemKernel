@@ -5,7 +5,7 @@
 #include "../h/memory.h"
 #include "../h/semaphore.h"
 #include "../h/console.h"
-#include "../h/syscall_c.hpp"
+#include "../h/syscall_c.h"
 
 const uint8 SOFTWARE_INTERRUPT_BIT = 1;
 const uint8 HARDWARE_INTERRUPT_BIT = 9;
@@ -81,7 +81,8 @@ inline void _handle_timer() {
         _pcb_node *pcb_node = itr;
         itr = itr->next;
         if(--pcb_node->pcb->wait_time == 0) {
-            _waiting_processes.remove_transfer(pcb_node, &_active_processes);
+            _waiting_processes.remove_node(pcb_node);
+            _active_processes.put_node(pcb_node);
             if(pcb_node->pcb->blocked_queue) {
                 pcb_node->pcb->blocked_queue->remove(pcb_node->pcb);
                 pcb_node->pcb->context.a0 = TIMEOUT;
@@ -92,7 +93,13 @@ inline void _handle_timer() {
 
     _running_process->passed_time++;
     if(_running_process->passed_time >= _running_process->time_slice) {
-        _running_process = _active_processes.get_put(_running_process);
+        _pcb_node* node = _active_processes.get_node();
+        if(node) {
+            _process_control_block *next_running = node->pcb;
+            node->pcb = _running_process;
+            _active_processes.put_node(node);
+            _running_process = next_running;
+        }
         _running_process->passed_time = 0;
     }
 

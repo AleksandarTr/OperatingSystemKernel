@@ -1,7 +1,7 @@
 #include "../h/thread.h"
 #include "../h/system.h"
 #include "../h/memory.h"
-#include "../h/syscall_c.hpp"
+#include "../h/syscall_c.h"
 #include "../h/syscall_cpp.hpp"
 
 int thread_create (thread_t* handle, void(*start_routine)(void*),void* arg) {
@@ -47,8 +47,13 @@ void thread_dispatch() {
 }
 
 void _thread_dispatch() {
-    _active_processes.put(_running_process);
-    _running_process = _active_processes.get();
+    _pcb_node *node = _active_processes.get_node();
+    if(node) {
+        _process_control_block *next_running = node->pcb;
+        node->pcb = _running_process;
+        _active_processes.put_node(node);
+        _running_process = next_running;
+    }
     _running_process->passed_time = 0;
 }
 
@@ -80,8 +85,13 @@ int _thread_exit() {
 void _time_sleep (time_t time) {
     _running_process->wait_time = time;
     _running_process->context.a0 = 0;
-    _waiting_processes.put(_running_process);
-    _running_process = _active_processes.get();
+    if(time == 0) return;
+
+    _pcb_node *node = _active_processes.get_node();
+    _process_control_block* next_running = node->pcb;
+    node->pcb = _running_process;
+    _waiting_processes.put_node(node);
+    _running_process = next_running;
 }
 
 int time_sleep (time_t) {
@@ -93,6 +103,8 @@ int time_sleep (time_t) {
 }
 
 Thread::Thread(void (*body)(void *), void *arg) : body(body), arg(arg) {}
+
+Thread::Thread() : body(nullptr), arg(nullptr) {}
 
 void Thread::_run(void *arg) {
     Thread *thread = (Thread*) arg;
@@ -116,7 +128,7 @@ int Thread::sleep(time_t time) {
 
 Thread::~Thread() {}
 
-PeriodicThread::PeriodicThread(time_t period) : Thread(nullptr, nullptr), period(period) {}
+PeriodicThread::PeriodicThread(time_t period) : Thread(), period(period) {}
 
 void PeriodicThread::run() {
     while(!terminated) {

@@ -1,7 +1,7 @@
 #include "../h/process.h"
 #include "../h/memory.h"
 #include "../h/system.h"
-#include "../h/syscall_c.hpp"
+#include "../h/syscall_c.h"
 
 _process_queue _active_processes;
 _process_queue _waiting_processes;
@@ -76,7 +76,7 @@ _process_control_block* _create_process_without_stack() {
 }
 
 void* _init_memory_header(_process_control_block* process) {
-    void* memory_header = _allocate_chunk(sizeof(_internal_memory_chunk) + sizeof(_memory_header));
+    void* memory_header = _allocate_chunk((sizeof(_internal_memory_chunk) + sizeof(_memory_header) + MEM_BLOCK_SIZE - 1) / MEM_BLOCK_SIZE);
     if(!memory_header) {
         _free_chunk((_internal_memory_chunk*) process->pcb_memory_chunk);
         return nullptr;
@@ -167,51 +167,25 @@ bool _process_queue::empty() {
     return rear == head && head == nullptr;
 }
 
-_process_control_block *_process_queue::get_put(_process_control_block *pcb) {
+_pcb_node *_process_queue::get_node() {
     _pcb_node* old_node = head;
     if(head) head = head->next;
     if(!head) rear = nullptr;
     else head->prev = nullptr;
-    if(!old_node) return pcb;
-
-    _process_control_block* result = old_node->pcb;
-    old_node->pcb = pcb;
-    old_node->next = nullptr;
-
-    if(rear) rear->next = old_node;
-    else head = old_node;
-    old_node->prev = rear;
-    rear = old_node;
-    return result;
+    return old_node;
 }
 
-_process_control_block *_process_queue::transfer(_process_queue *queue) {
-    _pcb_node* old_node = head;
-    if(head) head = head->next;
-    if(!head) rear = nullptr;
-    else head->prev = nullptr;
-    if(!old_node) return nullptr;
-
-    _process_control_block* result = old_node->pcb;
-    old_node->pcb = result;
-    old_node->next = nullptr;
-
-    if(queue->rear) queue->rear->next = old_node;
-    else queue->head = old_node;
-    old_node->prev = queue->rear;
-    queue->rear = old_node;
-    return result;
+void _process_queue::put_node(_pcb_node *node) {
+    node->next = nullptr;
+    if(rear) rear->next = node;
+    else head = node;
+    node->prev = rear;
+    rear = node;
 }
 
-void _process_queue::remove_transfer(_pcb_node *rem, _process_queue* queue) {
-    if(rem->prev) rem->prev->next = rem->next;
-    else head = rem->next;
-    if(rem->next) rem->next->prev = rem->prev;
-    else rear = rem->prev;
-
-    rem->next = nullptr;
-    if(queue->rear) queue->rear->next = rem;
-    else queue->head = rem;
-    rem->prev = queue->rear;
-    queue->rear = rem;
+void _process_queue::remove_node(_pcb_node *node) {
+    if(node->prev) node->prev->next = node->next;
+    else head = node->next;
+    if(node->next) node->next->prev = node->prev;
+    else rear = node->prev;
 }

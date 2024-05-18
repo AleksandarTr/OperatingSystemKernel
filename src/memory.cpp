@@ -1,5 +1,5 @@
 #include "../h/memory.h"
-#include "../h/syscall_c.hpp"
+#include "../h/syscall_c.h"
 #include "../h/process.h"
 #include "../h/system.h"
 #include "../h/thread.h"
@@ -56,7 +56,7 @@ inline void _update_next_chunk(_free_memory_chunk* mem_chunk, void* value) {
 
 void* _allocate_chunk(size_t size) {
     //Only the kernel can execute this function
-    //if(size == 0 || !isPrivileged()) return nullptr;
+    if(size == 0) return nullptr;
     _free_memory_chunk* allocated_chunk = _mem_head;
     if(!allocated_chunk || allocated_chunk->size < size) return nullptr;
     if(!allocated_chunk->free_flag) {
@@ -181,6 +181,8 @@ void *_mem_alloc(size_t size) {
     //Find a chunk, which has enough space to allocate the requested size
     _allocation_memory_chunk *itr = (_allocation_memory_chunk*) pcb->memory_header->memory;
     while(itr && itr->largest_free_fragment < size) itr = itr->next_chunk;
+
+    //TODO : check if mem_chunk gets removed from process memory linked list
 
     if(!itr) {
         itr = (_allocation_memory_chunk*) pcb->memory_header->memory;
@@ -331,10 +333,10 @@ void _free_chunk_list(void* list) {
     }
 }
 
-void* ::operator new (size_t size) {
+void* operator new (size_t size) {
     return mem_alloc(size);
 }
 
-void ::operator delete (void* mem) {
+void operator delete (void* mem) {
     mem_free(mem);
 }

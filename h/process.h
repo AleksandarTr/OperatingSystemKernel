@@ -33,11 +33,11 @@ struct _process_queue {
 
     _process_control_block* get();
 
-    _process_control_block* get_put(_process_control_block *pcb);
+    _pcb_node* get_node();
 
-    _process_control_block* transfer(_process_queue* queue);
+    void put_node(_pcb_node*);
 
-    void remove_transfer(_pcb_node *rem, _process_queue* queue);
+    void remove_node(_pcb_node*);
 };
 
 struct _memory_header {

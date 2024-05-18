@@ -2,7 +2,7 @@
 #include "../h/process.h"
 #include "../h/memory.h"
 #include "../h/system.h"
-#include "../h/syscall_c.hpp"
+#include "../h/syscall_c.h"
 #include "../h/syscall_cpp.hpp"
 
 int _sem_open (sem_t* handle, unsigned init) {
@@ -25,12 +25,15 @@ int sem_open(sem_t* handle, unsigned init) {
 }
 
 int _sem_close (sem_t handle) {
+    if(!handle) return -1;
     _process_queue blocked_copy = handle->blocked;
     int result = _mem_free(handle);
     if(result) return result;
 
-    while(_process_control_block* blockedProcess = blocked_copy.transfer(&_active_processes))
-        blockedProcess->context.a0 = SEM_DEAD;
+    while(_pcb_node* blocked_node = blocked_copy.get_node()) {
+        blocked_node->pcb->context.a0 = SEM_DEAD;
+        _active_processes.put_node(blocked_node);
+    }
 
     return 0;
 }
@@ -43,18 +46,25 @@ int sem_close (sem_t) {
     return exit_code;
 }
 
-inline void blockProcess(sem_t handle) {
-    handle->blocked.put(_running_process);
-    _running_process = _active_processes.get();
+inline void block_process(sem_t handle) {
+    _pcb_node* node = _active_processes.get_node();
+    _process_control_block* next_running = node->pcb;
+    node->pcb = _running_process;
+    handle->blocked.put_node(node);
+    _running_process = next_running;
     _running_process->passed_time = 0;
 }
 
 void _sem_wait (sem_t handle) {
+    if(!handle) {
+        _running_process->context.a0 = -3;
+        return;
+    }
     if(handle->value > 0) {
         handle->value--;
         _running_process->context.a0 = 0;
     }
-    else blockProcess(handle);
+    else block_process(handle);
 }
 
 int sem_wait(sem_t) {
@@ -66,14 +76,16 @@ int sem_wait(sem_t) {
 }
 
 int _sem_signal(sem_t handle) {
+    if(!handle) return -1;
     if(handle->blocked.empty()) handle->value++;
     else {
-        _process_control_block* pcb = handle->blocked.transfer(&_active_processes);
-        pcb->context.a0 = 0;
-        if(pcb->blocked_queue) {
-            pcb->blocked_queue = nullptr;
-            pcb->wait_time = 0;
-            _waiting_processes.remove(pcb);
+        _pcb_node* blocked_node = handle->blocked.get_node();
+        _active_processes.put_node(blocked_node);
+        blocked_node->pcb->context.a0 = 0;
+        if(blocked_node->pcb->blocked_queue) {
+            blocked_node->pcb->blocked_queue = nullptr;
+            blocked_node->pcb->wait_time = 0;
+            _waiting_processes.remove(blocked_node->pcb);
         }
     }
 
@@ -89,6 +101,10 @@ int sem_signal(sem_t) {
 }
 
 void _sem_timedwait(sem_t handle, time_t timeout) {
+    if(!handle) {
+        _running_process->context.a0 = -3;
+        return;
+    }
     if(handle->value > 0) {
         handle->value--;
         _running_process->context.a0 = 0;
@@ -102,7 +118,7 @@ void _sem_timedwait(sem_t handle, time_t timeout) {
     _running_process->blocked_queue = &handle->blocked;
     _running_process->wait_time = timeout;
     _waiting_processes.put(_running_process);
-    blockProcess(handle);
+    block_process(handle);
     _running_process->context.a0 = 0;
 }
 
