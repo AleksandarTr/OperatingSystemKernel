@@ -102,8 +102,8 @@ _process_control_block* _create_heavy_process(void (*mainFun)()) {
 }
 
 int _kill_process(_process_control_block* pcb) {
-    if(!pcb) return -1; //Invalid argument
-    if(!pcb->pcb_memory_chunk) return -2; //Cannot deallocate the process
+    if(!pcb) return -3; //Invalid argument
+    if(!pcb->pcb_memory_chunk) return -1; //Cannot deallocate the process
     if(_running_process != pcb) {
         if(pcb->wait_time) _waiting_processes.remove(pcb); // Check if the process is suspended for a period of time
         if(pcb->blocked_queue) pcb->blocked_queue->remove(pcb); // Check if the process is suspended at a semaphore

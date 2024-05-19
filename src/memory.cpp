@@ -303,11 +303,15 @@ int _mem_free(void *fragment, _process_control_block *pcb) {
         itr = itr->next_chunk;
     }
     if(!found) {
+#ifdef KILL_THREAD_ON_INVALID_FREE
         _thread_exit();
+#endif
         return -5; //Memory access violation: trying to deallocate a fragment, which does not belong the process
     }
     if(mem_frag->size > itr->size * MEM_BLOCK_SIZE) {
+#ifdef KILL_THREAD_ON_INVALID_FREE
         _thread_exit();
+#endif
         return -6; //Fatal Error: Fragment corrupted
     }
 
@@ -319,7 +323,9 @@ int _mem_free(void *fragment, _process_control_block *pcb) {
         frag_itr = (_memory_fragment*) ((char*) frag_itr + frag_itr->size + sizeof(_memory_fragment));
     }
     if(mem_frag != frag_itr) {
+#ifdef KILL_THREAD_ON_INVALID_FREE
         _thread_exit();
+#endif
         return -7; //Memory chunk is corrupted
     }
 

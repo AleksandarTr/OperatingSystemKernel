@@ -5,6 +5,7 @@
 #include "../h/process.h"
 
 #define ENABLE_CHUNK_EXPANSION
+#define KILL_THREAD_ON_INVALID_FREE
 
 //Metadata about an allocated chunk
 struct _internal_memory_chunk {
