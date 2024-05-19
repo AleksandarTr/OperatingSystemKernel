@@ -47,6 +47,7 @@ int sem_close (sem_t) {
 }
 
 inline void block_process(sem_t handle) {
+    _running_process->blocked_queue = &handle->blocked;
     _pcb_node* node = _active_processes.get_node();
     _process_control_block* next_running = node->pcb;
     node->pcb = _running_process;
@@ -87,8 +88,8 @@ int _sem_signal(sem_t handle) {
 
         if(blocked_node->pcb->blocked_queue) {
             blocked_node->pcb->blocked_queue = nullptr;
+            if(blocked_node->pcb->wait_time) _waiting_processes.remove(blocked_node->pcb);
             blocked_node->pcb->wait_time = 0;
-            _waiting_processes.remove(blocked_node->pcb);
         }
     }
 

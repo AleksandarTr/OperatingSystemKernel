@@ -2,6 +2,7 @@
 #define PROJECT_MEMORY_H
 
 #include "../lib/hw.h"
+#include "../h/process.h"
 
 #define ENABLE_CHUNK_EXPANSION
 
@@ -49,9 +50,9 @@ extern _free_memory_chunk* _mem_head; // Head of the free memory linked list, th
 
 void _init_memory(); // Initialize all memory structures to allow for memory allocation and deallocation
 
-void* _mem_alloc(size_t); // Internal function called with the syscall for mem_alloc
+void* _mem_alloc(size_t, _process_control_block *pcb = _running_process); // Internal function called with the syscall for mem_alloc
 
-int _mem_free(void *); // Internal function called with the syscall for mem_free
+int _mem_free(void *, _process_control_block *pcb = _running_process); // Internal function called with the syscall for mem_free
 
 void* _allocate_chunk(size_t size); // Function for allocation a memory chunk, returns a pointer to _internal_memory_chunk of the allocated chunk
 

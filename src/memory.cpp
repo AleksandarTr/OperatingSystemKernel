@@ -1,6 +1,5 @@
 #include "../h/memory.h"
 #include "../h/syscall_c.h"
-#include "../h/process.h"
 #include "../h/system.h"
 #include "../h/thread.h"
 #include "../h/syscall_cpp.hpp"
@@ -193,9 +192,9 @@ void *mem_alloc(size_t) {
     return result;
 }
 
-void *_mem_alloc(size_t size) {
+void *_mem_alloc(size_t size, _process_control_block *pcb) {
     if(size == 0) return nullptr; //Invalid argument
-    _process_control_block *pcb = _running_process;
+    if(!pcb) return nullptr; //Invalid argument
     size_t blockSize = (size + sizeof(_allocation_memory_chunk) + sizeof(_memory_fragment) + MEM_BLOCK_SIZE - 1) / MEM_BLOCK_SIZE;
 
     //Find a chunk, which has enough space to allocate the requested size
@@ -285,9 +284,9 @@ inline void _try_fragment_merge(_memory_fragment* mem_frag, _allocation_memory_c
     }
 }
 
-int _mem_free(void *fragment) {
+int _mem_free(void *fragment, _process_control_block *pcb) {
     if(!fragment) return -3; //Invalid argument
-    _process_control_block *pcb = _running_process;
+    if(!pcb) return -3; //Invalid argument
     _allocation_memory_chunk* itr = (_allocation_memory_chunk*) pcb->memory_header->memory;
     _memory_fragment *mem_frag = (_memory_fragment*) ((char*) fragment - sizeof(_memory_fragment));
     if(mem_frag->free_flag) return -4; //Trying to deallocate a free fragment
