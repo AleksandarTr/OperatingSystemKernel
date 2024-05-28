@@ -1,9 +1,9 @@
-#include "../h/semaphore.h"
-#include "../h/process.h"
-#include "../h/memory.h"
-#include "../h/system.h"
-#include "../h/syscall_c.h"
-#include "../h/syscall_cpp.hpp"
+#include "../inc/semaphore.h"
+#include "../inc/process.h"
+#include "../inc/memory.h"
+#include "../inc/system.h"
+#include "../inc/syscall_c.h"
+#include "../inc/syscall_cpp.hpp"
 
 int _sem_open (sem_t* handle, unsigned init) {
     if(!handle) return -1; // Invalid argument

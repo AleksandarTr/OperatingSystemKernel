@@ -1,11 +1,11 @@
 #include "../lib/hw.h"
-#include "../h/system.h"
-#include "../h/process.h"
-#include "../h/thread.h"
-#include "../h/memory.h"
-#include "../h/semaphore.h"
-#include "../h/console.h"
-#include "../h/syscall_c.h"
+#include "../inc/system.h"
+#include "../inc/process.h"
+#include "../inc/thread.h"
+#include "../inc/memory.h"
+#include "../inc/semaphore.h"
+#include "../inc/console.h"
+#include "../inc/syscall_c.h"
 
 const uint8 SOFTWARE_INTERRUPT_BIT = 1;
 const uint8 HARDWARE_INTERRUPT_BIT = 9;

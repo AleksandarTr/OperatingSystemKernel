@@ -2,7 +2,7 @@
 #define PROJECT_SEMAPHORE_H
 
 #include "../lib/hw.h"
-#include "../h/process.h"
+#include "process.h"
 
 struct _sem {
     unsigned value;

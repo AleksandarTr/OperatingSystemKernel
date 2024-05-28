@@ -1,8 +1,8 @@
-#include "../h/memory.h"
-#include "../h/syscall_c.h"
-#include "../h/system.h"
-#include "../h/thread.h"
-#include "../h/syscall_cpp.hpp"
+#include "../inc/memory.h"
+#include "../inc/syscall_c.h"
+#include "../inc/system.h"
+#include "../inc/thread.h"
+#include "../inc/syscall_cpp.hpp"
 
 _free_memory_chunk* _mem_head = nullptr;
 

@@ -1,8 +1,8 @@
-#include "../h/thread.h"
-#include "../h/system.h"
-#include "../h/memory.h"
-#include "../h/syscall_c.h"
-#include "../h/syscall_cpp.hpp"
+#include "../inc/thread.h"
+#include "../inc/system.h"
+#include "../inc/memory.h"
+#include "../inc/syscall_c.h"
+#include "../inc/syscall_cpp.hpp"
 
 int thread_create (thread_t* handle, void(*start_routine)(void*),void* arg) {
     register int exit_code asm("a0");

@@ -2,7 +2,7 @@
 #define PROJECT_CONSOLE_H
 
 #include "../lib/hw.h"
-#include "../h/semaphore.h"
+#include "semaphore.h"
 
 const uint32 CONSOLE_BUFFER_SIZE = 0x2000;
 

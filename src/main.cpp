@@ -1,7 +1,7 @@
-#include "../h/memory.h"
-#include "../h/system.h"
-#include "../h/syscall_c.h"
-#include "../h/console.h"
+#include "../inc/memory.h"
+#include "../inc/system.h"
+#include "../inc/syscall_c.h"
+#include "../inc/console.h"
 
 extern void userMain();
 

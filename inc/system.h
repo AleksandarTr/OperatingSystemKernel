@@ -1,6 +1,8 @@
 #ifndef PROJECT_SYSTEM_H
 #define PROJECT_SYSTEM_H
 
+#include "../lib/hw.h"
+
 const uint64 MEM_ALLOC = 0x1;
 const uint64 MEM_FREE = 0x2;
 const uint64 REGULAR_MEM_ALLOC = 0x3;

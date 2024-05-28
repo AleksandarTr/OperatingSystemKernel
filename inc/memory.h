@@ -2,7 +2,7 @@
 #define PROJECT_MEMORY_H
 
 #include "../lib/hw.h"
-#include "../h/process.h"
+#include "process.h"
 
 #define ENABLE_CHUNK_EXPANSION
 #define KILL_THREAD_ON_INVALID_FREE

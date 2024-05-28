@@ -1,9 +1,9 @@
-#include "../h/console.h"
-#include "../h/memory.h"
-#include "../h/system.h"
-#include "../h/syscall_c.h"
-#include "../h/process.h"
-#include "../h/syscall_cpp.hpp"
+#include "../inc/console.h"
+#include "../inc/memory.h"
+#include "../inc/system.h"
+#include "../inc/syscall_c.h"
+#include "../inc/process.h"
+#include "../inc/syscall_cpp.hpp"
 
 _console_buffer *_input_buffer = nullptr;
 _console_buffer *_output_buffer = nullptr;
