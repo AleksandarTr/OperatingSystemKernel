@@ -29,7 +29,6 @@ private:
     thread_t myHandle;
     void (*body)(void*); void* arg;
     static void _run(void*);
-    bool started = false;
 };
 
 //Object-oriented wrapper for sem_t
@@ -59,7 +58,6 @@ protected:
     virtual void periodicActivation () {} //Function which is called every period * 100 ms and which should be overloaded
 private:
     time_t period;
-    volatile bool terminated = false;
 };
 
 class Console {

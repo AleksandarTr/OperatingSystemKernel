@@ -104,9 +104,9 @@ int time_sleep (time_t) {
     return exit_code;
 }
 
-Thread::Thread(void (*body)(void *), void *arg) : body(body), arg(arg) {}
+Thread::Thread(void (*body)(void *), void *arg) : myHandle(nullptr), body(body), arg(arg) {}
 
-Thread::Thread() : body(nullptr), arg(nullptr) {}
+Thread::Thread() : myHandle(nullptr), body(nullptr), arg(nullptr) {}
 
 void Thread::_run(void *arg) { //Stub function to polymorphicly call the appropriate run
     Thread *thread = (Thread*) arg;
@@ -115,8 +115,7 @@ void Thread::_run(void *arg) { //Stub function to polymorphicly call the appropr
 }
 
 int Thread::start() {
-    if(started) return -3; // Don't allow the thread to be started multiple times
-    started = true;
+    if(myHandle) return -3; // Don't allow the thread to be started multiple times
     return thread_create(&myHandle, Thread::_run, this);
 }
 
@@ -133,15 +132,16 @@ Thread::~Thread() {}
 PeriodicThread::PeriodicThread(time_t period) : Thread(), period(period) {}
 
 void PeriodicThread::run() {
-    while(!terminated) {
+    while(true) {
         time_t start_time = _global_timer;
         periodicActivation();
         time_t end_time = _global_timer;
         time_t elapsed_time = end_time - start_time; // Make the thread sleep if the elapsed time is smaller than the period, otherwise don't wait
-        if(elapsed_time < period && !terminated) time_sleep(period - elapsed_time);
+        if(elapsed_time < period) time_sleep(period - elapsed_time);
     }
 }
 
 void PeriodicThread::terminate() {
-    terminated = true;
+    thread_t id = (thread_t) this;
+    id->context.pc = (uint64) &thread_exit;
 }
