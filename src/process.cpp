@@ -152,7 +152,7 @@ void _process_queue::remove(_process_control_block *pcb) {
     else head = itr->next;
     if(itr->next) itr->next->prev = itr->prev;
     else rear = itr->prev;
-    if(_mem_free(itr), _kernel_process) _turn_off(); //Fatal error: Cannot deallocate kernel memory
+    if(_mem_free(itr, _kernel_process)) _turn_off(); //Fatal error: Cannot deallocate kernel memory
 }
 
 bool _process_queue::empty() {

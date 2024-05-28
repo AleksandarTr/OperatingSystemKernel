@@ -32,6 +32,7 @@ int _sem_close (sem_t handle) {
 
     while(_pcb_node* blocked_node = blocked_copy.get_node()) {
         blocked_node->pcb->context.a0 = SEM_DEAD; // Set the return of the called waiting function to SEM_DEAD
+        if(blocked_node->pcb->wait_time) _waiting_processes.remove(blocked_node->pcb);
         _active_processes.put_node(blocked_node);
     }
 

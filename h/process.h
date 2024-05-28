@@ -50,10 +50,12 @@ struct _process_queue {
     void remove_node(_pcb_node*);
 };
 
+struct _allocation_memory_chunk;
+
 //Header of the allocatable memory to which all threads inside a heavy process point to
 struct _memory_header {
     uint64 ref_count; //The number of threads which point to the header
-    void* memory; // The pointer to the first chunk in the allocated memory linked list
+    _allocation_memory_chunk* memory; // The pointer to the first chunk in the allocated memory linked list
 };
 
 //Metadata about a process (regardless if it's heavy or light)

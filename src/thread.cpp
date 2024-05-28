@@ -142,6 +142,8 @@ void PeriodicThread::run() {
 }
 
 void PeriodicThread::terminate() {
-    thread_t id = (thread_t) this;
-    id->context.pc = (uint64) &thread_exit;
+    thread_t *id = (thread_t*) this;
+    if(!id || !*++id) return;
+    if(*id == _running_process) thread_exit();
+    else (*id)->context.pc = (uint64) &thread_exit;
 }
